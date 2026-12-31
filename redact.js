@@ -100,6 +100,12 @@ function sanitize(files, manual = []) {
                 /(?:\bat\s+|[/\\])$/.test(source.slice(Math.max(0,offset-12),offset)) &&
                 /^:\d+/.test(source.slice(offset+value.length,offset+value.length+12))) continue;
           }
+          // A complete, standalone HTTP header is covered by the auth rule.
+          // Keep the entire field secret for ambiguous or multi-part values.
+          if (reason==='field' && !json && /^(?:bearer|basic)[ \t]+[A-Za-z0-9._~+\/-]+=*[ \t]*$/i.test(value)) {
+            const prefix=source.slice(source.lastIndexOf('\n',offset-1)+1,offset);
+            if (/^[ \t]*authorization[ \t]*:[ \t]*$/i.test(prefix)) continue;
+          }
           const start=base+offset;
           // A space can be part of a password. Never split bare values at " port=".
           hits.push({start,end:start+value.length,type,reason});

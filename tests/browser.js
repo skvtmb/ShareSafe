@@ -51,6 +51,41 @@
       click('lang');
     }
     click('before');
+    check(!$('ports').checked && !$('findings').textContent,'opt in');
+    $('ports').focus();
+    check(document.activeElement===$('ports'),'keyboard focus');
+    click('ports');
+    for(let i=0;i<2;i++) {
+      for(let j=0;j<2;j++) {
+        check($('findings').textContent.includes(t('различаются','differ')) &&
+          document.documentElement.scrollWidth<=innerWidth,'diagnostic layout');
+        click('lang');
+      }
+      click('theme');
+    }
+    goTo(2);
+    const node=Array.from($('original').childNodes).find(n=>n.textContent.includes('8000'));
+    const range=new Range(),start=node.textContent.indexOf('8000');
+    range.setStart(node,start);range.setEnd(node,start+4);
+    getSelection().removeAllRanges();getSelection().addRange(range);
+    document.onselectionchange();click('hide');click('apply');
+    check($('findings').textContent.includes(t('скрыто','hidden')),'port hidden');
+    click('copy');
+    check($('gate').open && $('exportFacts').textContent.includes(t('Текущий файл','Current file')) &&
+      !$('findings').textContent.includes(t('Порт прокси','Proxy port')),'single scope');
+    click('proceed');await Promise.resolve();
+    const privateText=/8000|DEMO_ONLY|example\.org|192\.0\.2\.14/;
+    check(!privateText.test(clipboard+$('diagnostic').outerHTML+$('gate').outerHTML),'private diagnostics');
+    click('undo');
+    check($('findings').textContent.includes(t('различаются','differ')),'undo diagnostics');
+    click('redo');click('approve');
+    click('markdown');click('copyMarkdown');await Promise.resolve();
+    check(!privateText.test(clipboard) && clipboard.includes('8080'),'filtered markdown');
+    $('preview').close();click('download');
+    check(!privateText.test(await zip.text()),'filtered zip');
+    clipboard='';
+    click('reset');
+    check(!$('ports').checked && !$('findings').textContent && !$('exportFacts').textContent,'clear evidence');
     paste('Example Team at admin@example.org');
     paste('Example Team\n```\npassword: DEMO_ONLY');
     check(results.length===2 && filename(0)!==filename(1),'duplicate names');
@@ -87,7 +122,7 @@
     check(files.length===1 && current===0 && results[0].output==='file-01.txt','remove');
     click('reset');
     check(!$('empty').hidden && $('markdown').disabled && !manual.length && !reviewed.size,'reset');
-    paste('password: |\nunclear');
+    paste('password: |\nunclear');click('ports');
     for(const action of ['copy','download','markdown']) {
       click(action);
       check($('gate').open && $('proceed').hidden,'YAML review required');
@@ -96,6 +131,9 @@
     click('approve');click('copy');
     check(clipboard===results[0].clean,'reviewed copy');
     click('reset');
+    paste('{"password": "DEMO",');click('ports');click('markdown');
+    check($('gate').open && $('proceed').hidden && !$('exportFacts').textContent,'JSON takes priority');
+    click('inspect');click('reset');
     paste('first line\npassword: DEMO port=8080');
     for(const action of ['copy','download','markdown']) {
       check(!$('warning').hidden && $('warning').textContent.includes('2'),'field warning line');
@@ -134,8 +172,14 @@
     const reading=loadFiles([sample]);
     click('reset');await reading;
     check(!files.length,'clear during read');
-    location.replace('/pass');
+    check(performance.getEntriesByType('resource').every(e=>{
+      const url=new URL(e.name);
+      return !url.search && /\.(?:css|js|ico)$/.test(url.pathname) &&
+        (url.protocol==='file:' || url.origin===location.origin);
+    }),'only static resources');
+    check(!localStorage.length && !sessionStorage.length,'no stored history');
+    location.replace(reportURL+'/pass');
   } catch(e) {
-    location.replace('/fail?step='+encodeURIComponent(step)+'&error='+encodeURIComponent(e.name));
+    location.replace(reportURL+'/fail?step='+encodeURIComponent(step)+'&error='+encodeURIComponent(e.name));
   }
 })();

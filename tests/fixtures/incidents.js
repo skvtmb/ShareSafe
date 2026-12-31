@@ -37,9 +37,26 @@ function boundary(id,source,value,review,format='field') {
     manual:[],review:review?[1]:[],facts:[],required:[],absent:[],lost:[]};
 }
 
+function incident(family,variant) {
+  const auth=family==='auth', missing=variant==='missing', decoy=variant==='decoy';
+  const facts=auth?['status','scheme']:['duration','limit'];
+  const hidden=auth?'Bearer':'1500';
+  const lost=auth?'scheme':'duration';
+  const annotations=[['token','FIXTURE_VALUE']];
+  const lines=auth?['HTTP/1.1 401 Unauthorized','Authorization: '+(missing||decoy?'':'Bearer ')+'FIXTURE_VALUE']:
+    ['request_duration=1500ms','?token=FIXTURE_VALUE'];
+  if(decoy) lines.push(auth?'note: Bearer':'retry_delay=2s');
+  if(!auth && !missing && !decoy) lines.push('request_timeout=2s');
+  const manual=variant==='lost'?[hidden]:[];
+  if(manual.length) annotations.push(['manual',hidden]);
+  return {family,id:family+'-'+variant,files:[file('event.log',family,lines.join('\n'),annotations)],
+    manual,facts,required:facts,absent:missing||decoy?[facts[1]]:[],lost:manual.length?[lost]:[]};
+}
+
 module.exports=[
   gateway('baseline'),gateway('hide-app','8000'),gateway('hide-proxy','8080'),
   gateway('hide-refusal','connection refused'),gateway('missing','',true),gateway('different','',false,true),
+  ...['auth','timeout'].flatMap(family=>['base','lost','missing','decoy'].map(v=>incident(family,v))),
   boundary('bare','password: DEMO port=8080','DEMO port=8080',true),
   boundary('phrase','password: DEMO word port=8080 end','DEMO word port=8080 end',true),
   boundary('quoted','password: "DEMO word" port=8080','"DEMO word"',false),

@@ -18,18 +18,19 @@ jobs:
       - name: Check JavaScript and test redaction, diagnostic facts and exports
         run: |
           node --version
-          for file in *.js tests/*.js tests/fixtures/*.js; do node --check "$file"; done
+          for file in *.js tests/*.js tests/fixtures/*.js study/*.js; do node --check "$file"; done
           node tests/check.js
       - name: Exercise desktop and mobile workflows in Chrome
         run: |
           google-chrome --version
           node tests/ui.js
           node tests/ui.js --mobile
+          node tests/ui.js --offline --mobile
       - name: Prepare static site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           mkdir site
-          cp index.html style.css app.js redact.js zip.js LICENSE site/
+          cp index.html style.css app.js redact.js ports.js zip.js LICENSE site/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

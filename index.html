@@ -44,6 +44,10 @@
       <div class="pane"><div class="row label"><b data-en="Original">Оригинал</b><button id="hide" class="link" data-icon="hide" disabled><span data-en="Hide selection">Скрыть выделенное</span></button></div><pre id="original" tabindex="0"></pre></div>
       <div class="pane"><div class="row label"><b data-en="Redacted">После замены</b><button id="copy" class="link" data-icon="copy"><span data-en="Copy">Копировать</span></button></div><pre id="clean" tabindex="0"></pre></div>
     </div>
+    <section id="diagnostic">
+      <label><input id="ports" type="checkbox" autocomplete="off"><b data-en="Do the proxy and application ports match?">Совпадают ли порты прокси и приложения?</b></label>
+      <div id="findings" aria-live="polite"></div>
+    </section>
     <div class="row review">
       <label><input id="approve" type="checkbox"><b data-en="I reviewed this file">Файл проверен</b></label>
       <div class="actions"><progress id="progress"></progress><span id="stats"></span><button class="link" id="pending"></button></div>
@@ -75,7 +79,7 @@
 </dialog>
 <dialog id="gate" aria-labelledby="gateTitle">
   <h2 id="gateTitle" data-en="Review pending">Остались непроверенные файлы</h2>
-  <p id="notice"></p>
+  <p id="notice"></p><p id="exportFacts"></p>
   <div class="actions"><button data-close data-en="Cancel">Отмена</button><button id="proceed" data-en="Continue anyway">Продолжить</button><button id="inspect" class="primary" data-en="Review first">К проверке</button></div>
 </dialog>
 <dialog id="preview" aria-labelledby="previewTitle">
@@ -85,5 +89,5 @@
   <p id="copyStatus" role="status"></p>
   <div class="actions"><button data-close data-en="Close">Закрыть</button><button class="primary" id="copyMarkdown" data-en="Copy Markdown">Копировать Markdown</button></div>
 </dialog>
-<script src="redact.js"></script><script src="zip.js"></script><script src="app.js"></script>
+<script src="redact.js"></script><script src="zip.js"></script><script src="ports.js"></script><script src="app.js"></script>
 </body></html>

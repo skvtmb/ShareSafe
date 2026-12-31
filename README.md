@@ -10,7 +10,11 @@ ShareSafe helps you redact logs and configuration files before sharing them in a
 
 ## Find the cause of the 502
 
-Open the [demo](https://skvtmb.github.io/ShareSafe/) and switch between the three fictional files. In `gateway.log`, the proxy gets a connection refusal from `host-02:8080`. In `nginx.conf`, the upstream port is `8080`. In `compose.yml`, the application listens on `8000`. The hostname has changed, but the port mismatch is still visible.
+Open the [demo](https://skvtmb.github.io/ShareSafe/) and switch between the three fictional files. In `gateway.log`, the proxy gets a connection refusal from `host-02:8080`. In `nginx.conf`, the upstream port is `8080`. In `compose.yml`, the application is configured for `8000`. The hostname has changed, but the port mismatch is still visible.
+
+Enable **Do the proxy and application ports match?** below the text panes. Hide the application port in the original and undo the change. The check distinguishes missing source evidence from facts lost during redaction. It supports the demo layout with one service, one nginx server and one 502 log. Review ambiguous cases manually. These files show configuration, not the live state of a service.
+
+Copy checks the current file. Markdown and ZIP check the batch. Hints stay out of exports and never override a manual redaction or a required review. Standalone Authorization headers retain the Basic or Bearer scheme while the credential is hidden.
 
 ## Work offline
 
@@ -69,7 +73,7 @@ With Node.js 22 or later and `unzip` available, run:
 node tests/check.js
 ```
 
-Version 0.4.0 checks 15 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
+Version 0.5.0 checks 23 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. The 401 and timeout cases are test-only. The [study kit](study/README.md) is ready for a future participant study. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
 
 See [Contributing](CONTRIBUTING.md) for browser checks and [Security](SECURITY.md) for private reporting.
 

@@ -28,6 +28,25 @@ function evidence([log,proxy,app],port) {
 }
 
 function checkFacts(c,texts,channel) {
+  if(c.family==='auth' || c.family==='timeout') {
+    function extract(text) {
+      if(c.family==='auth') return {
+        status:/^HTTP\/1\.1 401 Unauthorized$/m.test(text),
+        scheme:/^Authorization: Bearer \S+$/m.test(text)
+      };
+      function ms(field) {
+        const match=text.match(new RegExp('^'+field+'=(\\d+)(ms|s)$','m'));
+        return match && Number(match[1])*(match[2]==='s'?1000:1);
+      }
+      return {duration:ms('request_duration')===1500,limit:ms('request_timeout')===2000};
+    }
+    const before=extract(c.files[0].text),after=extract(texts[0]);
+    for(const key of c.facts) {
+      requireCase(before[key]===!c.absent.includes(key),c.id+' original '+key);
+      requireCase(after[key]===(before[key] && !c.lost.includes(key)),c.id+' '+channel+' '+key);
+    }
+    return;
+  }
   if(c.family!=='gateway') return;
   const [log,proxy,app]=c.files.map(f=>f.text);
   const port=/^ +PORT: (\d+)$/m.exec(app)?.[1];
@@ -66,6 +85,7 @@ async function runCase(c,dir,stats) {
   const label=c.family+'/'+c.id;
   const formats=c.files.map(f=>f.format).join(',');
   if(c.family==='gateway') requireCase(formats==='log,nginx,yaml',label+' invalid file roles');
+  else if(['auth','timeout'].includes(c.family)) requireCase(formats===c.family,label+' invalid files');
   else requireCase(c.family==='boundary' && ['field','query'].includes(formats),label+' invalid files');
   const files=sanitize(c.files,c.manual);
   const names=files.map((_,i)=>'file-'+String(i+1).padStart(2,'0')+'.txt');

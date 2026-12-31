@@ -9,8 +9,11 @@ const root=path.join(__dirname,'..');
 const bin=process.env.BROWSER_BIN || (process.platform==='darwin'?'/Applications/Firefox.app/Contents/MacOS/firefox':'google-chrome');
 const firefox=/firefox/i.test(bin);
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'sharesafe-browser-'));
-const assets=['/style.css','/app.js','/redact.js','/zip.js','/tests/browser.js'];
+const offline=process.argv.includes('--offline');
+const assets=['/style.css','/app.js','/redact.js','/zip.js','/ports.js','/tests/browser.js'];
 const baseline=require('./fixtures/incidents')[0].files.map(({name,text})=>({name,text}));
+const browserCode=fs.readFileSync(path.join(root,'tests/browser.js'),'utf8');
+let script;
 const page=fs.readFileSync(path.join(root,'index.html'),'utf8')
   .replace('</body>','<script src="tests/browser.js"></script></body>');
 const server=http.createServer((req,res)=>{
@@ -22,8 +25,7 @@ const server=http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(page);
   } else if(assets.includes(url.pathname)) {
     res.writeHead(200,{'Content-Type':url.pathname.endsWith('.css')?'text/css':'text/javascript; charset=utf-8'});
-    if(url.pathname==='/tests/browser.js') res.write("'use strict';\nconst referenceDemo="+JSON.stringify(baseline)+";\n");
-    res.end(fs.readFileSync(path.join(root,url.pathname)));
+    res.end(url.pathname==='/tests/browser.js'?script:fs.readFileSync(path.join(root,url.pathname)));
   } else res.writeHead(404).end();
 });
 let child,done=false;
@@ -40,7 +42,20 @@ function finish(ok,detail) {
 }
 server.listen(0,'127.0.0.1',()=>{
   const narrow=process.argv.includes('--mobile');
-  const url='http://127.0.0.1:'+server.address().port+(narrow?'/?mobile':'/');
+  const origin='http://127.0.0.1:'+server.address().port;
+  script="'use strict';\nconst referenceDemo="+JSON.stringify(baseline)+", reportURL="+JSON.stringify(origin)+";\n"+browserCode;
+  let url=origin+'/';
+  if(offline) {
+    const dir=path.join(profile,'site');
+    fs.mkdirSync(path.join(dir,'tests'),{recursive:true});
+    for(const asset of assets) {
+      if(asset==='/tests/browser.js') fs.writeFileSync(path.join(dir,asset),script);
+      else fs.copyFileSync(path.join(root,asset),path.join(dir,asset));
+    }
+    fs.writeFileSync(path.join(dir,'index.html'),page);
+    url=require('node:url').pathToFileURL(path.join(dir,'index.html')).href;
+  }
+  if(narrow) url+='?mobile';
   const args=firefox?['-headless','-no-remote','-profile',profile,'-width',narrow?'390':'1280','-height','860']:
     ['--headless','--disable-background-networking','--no-first-run','--user-data-dir='+profile,'--window-size='+(narrow?'390':'1280')+',860'];
   child=spawn(bin,[...args,url],{stdio:'ignore'});

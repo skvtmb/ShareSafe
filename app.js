@@ -208,6 +208,7 @@ function render() {
     ? t('Сравните порты в nginx.conf и compose.yml. Ваши файлы заменят пример.','Compare ports in nginx.conf and compose.yml. Adding files replaces this demo.')
     : t('Выделите текст в оригинале, чтобы скрыть его.','Select text in the original to hide it.');
   tabs();
+  showFacts();
   const file=results[current] || {text:'',spans:[],warnings:[],fieldWarnings:[]};
   const lines=file.warnings.join(', '), fields=file.fieldWarnings.join(', ');
   $('warning').hidden=!files.length || !risky(current);
@@ -226,6 +227,49 @@ function render() {
   $('pending').hidden=files.length===reviewed.size;
   $('pending').textContent=t('К непроверенным','Next unchecked');
 }
+function showFacts(single=false) {
+  const panel=$('findings');
+  panel.replaceChildren();
+  $('exportFacts').textContent='';
+  if (!$('ports').checked || !results.length) return;
+  const facts=portEvidence(single?[results[current]]:results);
+  const scope=single?t('Текущий файл. ','Current file. '):t('Весь набор. ','Entire batch. ');
+  const verdict={
+    review:t('Нужна проверка формата и связи сервисов.','Check the format and service mapping.'),
+    missing:t('В исходных данных не хватает сведений для сравнения.','The source lacks evidence for comparison.'),
+    hidden:t('После замены сравнить порты нельзя.','Redaction prevents a comparison.'),
+    equal:t('Указанные порты совпадают.','Configured ports match.'),
+    different:t('Указанные порты различаются.','Configured ports differ.')
+  };
+  const labels={
+    identity:t('Связь сервисов','Service mapping'),
+    upstream:t('Порт прокси','Proxy port'),
+    application:t('Порт приложения','Application port')
+  };
+  const states={
+    visible:t('видно','visible'),hidden:t('скрыто','hidden'),
+    missing:t('нет в исходнике','missing from source'),review:t('нужна проверка','check manually')
+  };
+  const title=document.createElement('strong');
+  title.textContent=scope+verdict[facts.result];
+  panel.append(title);
+  if (Object.keys(labels).every(key=>facts[key]==='review') && !single) return;
+  for(const key of Object.keys(labels)) {
+    if(single && (facts[key]==='missing' || facts[key]==='review')) continue;
+    const badge=document.createElement('span');
+    badge.textContent=labels[key]+' · '+states[facts[key]];
+    if(facts[key]!=='visible') badge.className='attention';
+    panel.append(badge);
+  }
+  if(single && results.length>1) {
+    const back=document.createElement('button');
+    back.className='link';
+    back.textContent=t('Проверить весь набор','Check entire batch');
+    back.onclick=()=>{showFacts();$('ports').focus();};
+    panel.append(back);
+  }
+}
+$('ports').onchange=()=>showFacts();
 function reviewNext() {
   let i=results.findIndex((_,j)=>risky(j));
   if (i<0) i=files.findIndex((_,j)=>pending(j));
@@ -256,6 +300,7 @@ function replaceAll(list,isDemo=false) {
   files=list.map(f=>({...f,id:++nextId}));
   current=0;
   example=isDemo;
+  $('ports').checked=false;
   manual=[];
   redo=[];
   selected='';
@@ -378,6 +423,7 @@ $('redo').onclick=()=>{manual.push(redo.pop());refresh();};
 
 function requestExport(action,single=false) {
   const indices=single?[current]:files.map((_,i)=>i);
+  showFacts(single);
   const remaining=indices.filter(pending);
   if (!remaining.length) return action();
   const blocked=remaining.some(risky);
@@ -386,6 +432,7 @@ function requestExport(action,single=false) {
     (blocked?t('Проверьте вкладки со знаком ⚠ и отметьте их как проверенные.','Review the tabs marked ⚠ and check the review box.')
       :t('Автопоиск может пропустить личные данные.','Automatic detection can miss private data.'));
   $('proceed').hidden=blocked;
+  if (!blocked && $('ports').checked) $('exportFacts').textContent=$('findings').firstChild.textContent;
   $('gate').showModal();
 }
 $('inspect').onclick=()=>{

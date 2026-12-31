@@ -92,3 +92,5 @@ assert.equal(sanitize([{text:'{"password":123}'}])[0].spans[0].reason,'json');
 const multiline='note\r\npassword: DEMO port=8080\rtoken: ONE TWO';
 assert.deepEqual(sanitize([{text:multiline}],[multiline])[0].fieldWarnings,[2,3]);
 assert.deepEqual(sanitize([{text:'password: | # example\n  DEMO'}])[0].fieldWarnings,[]);
+require('./diagnostics');
+require('./study');
