@@ -20,6 +20,11 @@ jobs:
           node --version
           for file in *.js tests/*.js; do node --check "$file"; done
           node tests/check.js
+      - name: Exercise desktop and mobile workflows in Chrome
+        run: |
+          google-chrome --version
+          node tests/ui.js
+          node tests/ui.js --mobile
       - name: Prepare static site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |

@@ -5,13 +5,48 @@ const demo = [
   {name:'nginx.conf',text:'server {\n  server_name shop.example.org;\n  location /orders {\n    proxy_pass http://orders.example.org:8080;\n  }\n}'},
   {name:'compose.yml',text:'services:\n  orders:\n    hostname: orders.example.org\n    image: orders:latest\n    environment:\n      PORT: 8000\n      API_KEY: DEMO_ONLY\n      CONTACT: admin@example.org'}
 ];
-let files=[], results=[], manual=[], current=0, example=false, version=0, selection='';
-let english=!navigator.language.toLowerCase().startsWith('ru');
+const paths={
+  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
+  moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  paste:'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4',
+  plus:'M12 5v14M5 12h14', trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  left:'M15 5l-7 7 7 7', right:'M9 5l7 7-7 7', close:'M6 6l12 12M6 18 18 6',
+  undo:'M9 5 3 11l6 6M3 11h11q7 0 7 8',redo:'M15 5l6 6-6 6m6-6H10q-7 0-7 8',
+  hide:'M3 3l18 18M9 5q7-2 13 7l-3 4M6 6l-4 6q6 10 15 6M10 10a3 3 0 0 0 4 4',
+  copy:'M9 9h12v12H9zM5 15H3V3h12v2',code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 4l-4 16',
+  download:'M4 16v5h16v-5M12 3v12m-5-5 5 5 5-5',
+  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5',check:'M4 12l5 5L20 6'
+};
+function icon(key) {
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg'), path=document.createElementNS(ns,'path');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  path.setAttribute('d',paths[key]);
+  svg.append(path);
+  return svg;
+}
+for (const button of document.querySelectorAll('[data-icon]')) button.prepend(icon(button.dataset.icon));
 const t=(ru,en)=>english?en:ru;
+let english=!navigator.language.toLowerCase().startsWith('ru');
+let dark=matchMedia('(prefers-color-scheme: dark)').matches;
+let files=[], results=[], manual=[], redo=[], current=0, match=0, example=false;
+let nextId=0, version=0, selection='', selected='', exportAction=null;
+const reviewed=new Set();
 let statusText=[];
 function message(ru='',en='') {
   statusText=[ru,en];
   $('status').textContent=t(ru,en);
+}
+function label(el,value) {
+  el.title=value;
+  el.setAttribute('aria-label',value);
+}
+function theme() {
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $('theme').replaceChildren(icon(dark?'sun':'moon'));
+  label($('theme'),dark?t('Светлая тема','Light theme'):t('Тёмная тема','Dark theme'));
 }
 function localize() {
   document.documentElement.lang=t('ru','en');
@@ -20,136 +55,375 @@ function localize() {
     el.dataset.ru ??= el.textContent;
     el.textContent=t(el.dataset.ru,el.dataset.en);
   }
-  $('lang').textContent=t('EN','RU');
-  $('lang').setAttribute('aria-label',t('Switch to English','Переключить на русский'));
+  $('lang').querySelector('span').textContent=t('EN','RU');
+  label($('lang'),t('Switch to English','Переключить на русский'));
   $('input').placeholder=t('Лог или конфигурация','Log or configuration');
-  $('tabs').setAttribute('aria-label',t('Файлы','Files'));
+  label($('input'),$('input').placeholder);
+  label($('tabs'),t('Файлы','Files'));
+  label($('prev'),t('Назад','Previous match')+' (Alt + ←)');
+  label($('next'),t('Далее','Next match')+' (Alt + →)');
+  label($('progress'),t('Проверено файлов','Files reviewed'));
+  theme();
   message(...statusText);
 }
+$('theme').onclick=()=>{dark=!dark;theme();};
 $('lang').onclick=()=>{english=!english;localize();render();};
-localize();
+for (const b of document.querySelectorAll('[data-close]')) b.onclick=()=>b.closest('dialog').close();
+
+function describe(span) {
+  const reasons={
+    host:[t('Домен','Host'),t('Похоже на доменное имя','Looks like a domain name')],
+    ip:[t('IP-адрес','IP address'),t('Формат IPv4 или IPv6','IPv4 or IPv6 format')],
+    email:[t('Почта','Email'),t('Адрес электронной почты','Email address pattern')],
+    manual:[t('Вручную','Manual'),t('Совпадает с выделенным текстом','Exact match for your selection')],
+    secret:[t('Секрет','Secret'),t('Поле с секретом, ключ или данные для входа','Sensitive field, key or credentials')]
+  };
+  const details={
+    pem:t('Блок закрытого ключа PEM','PEM private key block'),
+    query:t('Секретный параметр URL','Sensitive URL parameter'),
+    field:t('Имя поля указывает на секрет','Sensitive field name'),
+    auth:t('Заголовок авторизации','Authorization header'),
+    credentials:t('Данные для входа в URL','Credentials in a URL'),
+    token:t('Формат токена доступа','Access token pattern'),
+    yaml:t('Многострочный секрет YAML','YAML secret block'),
+    json:t('Секретное поле JSON','Sensitive JSON field'),
+    overlap:t('Совпадения пересекаются','Overlapping matches'),
+    ipv4:t('Формат IPv4','IPv4 pattern'),ipv6:t('Формат IPv6','IPv6 pattern')
+  };
+  return [reasons[span.type][0],details[span.reason]||reasons[span.type][1]];
+}
 function draw(el,file,after) {
   el.replaceChildren();
   let pos=0;
-  for (const {start,end,replacement} of file.spans) {
+  file.spans.forEach(({start,end,replacement},i)=>{
     const tag=document.createElement('mark');
     tag.textContent=after?replacement:file.text.slice(start,end);
+    tag.onclick=()=>{if(getSelection().isCollapsed) focusMatch(i,true);};
     el.append(file.text.slice(pos,start),tag);
     pos=end;
-  }
+  });
   el.append(file.text.slice(pos));
+  el.scrollTop=0;
 }
-const reviewed = new Set();
-function pending(i) {
-  return (results[i]?.warnings.length || results[i]?.jsonWarning) && !reviewed.has(i);
+function focusMatch(i,scroll) {
+  match=i;
+  const span=results[current]?.spans[i];
+  const total=results.reduce((n,f)=>n+f.spans.length,0);
+  const number=results.slice(0,current).reduce((n,f)=>n+f.spans.length,0)+i+1;
+  $('position').textContent=(span?number:0)+' / '+total;
+  $('prev').disabled=$('next').disabled=!total;
+  const [category,reason]=span?describe(span):['',t('Совпадений нет. Проверьте текст.','No matches. Check the text manually.')];
+  $('category').hidden=!span;
+  $('category').textContent=category;
+  $('reason').textContent=(span?t('Строка ','Line ')+span.line+' · ':'')+reason;
+  for (const pane of [$('original'),$('clean')]) {
+    pane.querySelector('.active')?.classList.remove('active');
+    const mark=pane.children[i];
+    if (!mark) continue;
+    mark.classList.add('active');
+    if (scroll) pane.scrollTop+=mark.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight/3;
+  }
+}
+function goTo(index,i=0) {
+  current=index;
+  match=i;
+  message();
+  render();
+  focusMatch(i,true);
+}
+function move(step) {
+  let index=current, i=match+step;
+  for(let n=0;n<=files.length;n++) {
+    if (results[index]?.spans[i]) {
+      if (index!==current) goTo(index,i);
+      else focusMatch(i,true);
+      return;
+    }
+    index=(index+step+files.length)%files.length;
+    i=step>0?0:results[index].spans.length-1;
+  }
+}
+$('prev').onclick=()=>move(-1);
+$('next').onclick=()=>move(1);
+document.addEventListener('keydown',e=>{
+  if (!e.altKey || !files.length || document.querySelector('dialog[open]')) return;
+  if (['ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    move(e.key==='ArrowLeft'?-1:1);
+  }
+});
+function view(after) {
+  $('panes').classList.toggle('showClean',after);
+  $('before').setAttribute('aria-pressed',String(!after));
+  $('after').setAttribute('aria-pressed',String(after));
+  focusMatch(match,true);
+}
+$('before').onclick=()=>view(false);
+$('after').onclick=()=>view(true);
+
+const pending=i=>!reviewed.has(files[i].id);
+const risky=i=>pending(i) && (results[i].warnings.length || results[i].jsonWarning);
+function filename(i) {
+  const name=f=>f.pasted?t('Текст','Text'):f.name;
+  const value=name(files[i]);
+  const same=files.filter(f=>name(f)===value);
+  return value+(same.length>1?' ('+(same.indexOf(files[i])+1)+')':'');
+}
+function tabs() {
+  $('tabs').replaceChildren();
+  results.forEach((f,i)=>{
+    const group=document.createElement('div'),tab=document.createElement('button');
+    group.className=i===current?'active':'';
+    const name=filename(i);
+    const text=document.createElement('span'),count=document.createElement('b');
+    text.textContent=name;
+    count.textContent=f.spans.length;
+    tab.append(icon(pending(i)?'file':'check'),text,count);
+    if (risky(i)) tab.prepend('⚠ ');
+    tab.title=name;
+    tab.setAttribute('aria-current',String(i===current));
+    tab.onclick=()=>{goTo(i);$('tabs').querySelector('.active button').focus();};
+    const remove=document.createElement('button');
+    remove.append(icon('close'));
+    label(remove,t('Удалить ','Remove ')+name);
+    remove.onclick=()=>removeFile(i);
+    group.append(tab,remove);
+    $('tabs').append(group);
+  });
+  const active=$('tabs').children[current];
+  if (active) $('tabs').scrollLeft=active.offsetLeft-($('tabs').clientWidth-active.offsetWidth)/2;
 }
 function render() {
   selection='';
   $('hide').disabled=true;
-  $('undo').hidden=!manual.length;
-  $('copy').disabled=!files.length || !!pending(current);
-  $('download').disabled=!files.length || results.some((_,i)=>pending(i));
-  $('review').hidden=!pending(current);
-  const lines=results[current]?.warnings.join(', ');
-  $('warning').textContent=[
-    lines && t('Проверьте границы блока YAML со строки '+lines+'.','Check the YAML block boundaries at line(s) '+lines+'.'),
-    results[current]?.jsonWarning && t('Нарушена структура JSON. Проверьте результат как обычный текст.','Invalid or incomplete JSON. Review the output as plain text.')
-  ].filter(Boolean).join(' ');
+  $('undo').disabled=!manual.length;
+  $('redo').disabled=!redo.length;
+  document.querySelector('.history').hidden=!manual.length && !redo.length;
+  $('workspace').hidden=!files.length;
+  $('empty').hidden=!!files.length;
+  $('copy').disabled=$('download').disabled=$('markdown').disabled=$('reset').disabled=!files.length;
+  $('sample').hidden=!example;
   $('demo').hidden=example;
   $('hint').textContent=example
-    ? t('Демо · Ошибка 502. Сравните порты в nginx.conf и compose.yml. Ваши файлы заменят пример.',
-        '502 demo · Compare the ports in nginx.conf and compose.yml. Adding files replaces this example.')
-    : t('Выделите текст в оригинале, чтобы скрыть его во всех файлах.',
-        'Select text in the original to hide it across all files.');
-  $('tabs').replaceChildren();
-  results.forEach((f,i)=>{
-    const tab=document.createElement('button');
-    tab.textContent=(pending(i)?'⚠ ':'')+(files[i].pasted?t('Текст','Text'):f.name)+' · '+f.spans.length;
-    tab.className=i===current?'active':'';
-    tab.onclick=()=>{current=i;message();render();};
-    $('tabs').append(tab);
-  });
-  const file=results[current] || {text:'',spans:[]};
+    ? t('Сравните порты в nginx.conf и compose.yml. Ваши файлы заменят пример.','Compare ports in nginx.conf and compose.yml. Adding files replaces this demo.')
+    : t('Выделите текст в оригинале, чтобы скрыть его.','Select text in the original to hide it.');
+  tabs();
+  const file=results[current] || {text:'',spans:[],warnings:[]};
+  const lines=file.warnings.join(', ');
+  $('warning').hidden=!files.length || !risky(current);
+  $('warning').textContent=[
+    lines && t('Проверьте границы блока YAML. Строки '+lines+'.','Check YAML boundaries at line(s) '+lines+'.'),
+    file.jsonWarning && t('Нарушена структура JSON. Проверьте текст.','Invalid or incomplete JSON. Review as text.')
+  ].filter(Boolean).join(' ');
   draw($('original'),file,false);
   draw($('clean'),file,true);
-  $('stats').textContent=t('Файлов: ','Files: ')+results.length+t('   ·   Всего замен: ','   ·   Replacements: ')+results.reduce((n,f)=>n+f.spans.length,0);
+  focusMatch(match,false);
+  $('approve').checked=!!files.length && !pending(current);
+  $('progress').max=files.length||1;
+  $('progress').value=reviewed.size;
+  $('stats').textContent=t('Проверено ','Reviewed ')+reviewed.size+' / '+files.length;
+  $('pending').hidden=files.length===reviewed.size;
+  $('pending').textContent=t('К непроверенным','Next unchecked');
 }
+function reviewNext() {
+  let i=results.findIndex((_,j)=>risky(j));
+  if (i<0) i=files.findIndex((_,j)=>pending(j));
+  if(i>=0) {goTo(i);$('workspace').scrollIntoView({block:'nearest'});}
+}
+$('pending').onclick=reviewNext;
+$('approve').onchange=()=>{
+  const id=files[current].id;
+  if ($('approve').checked) reviewed.add(id); else reviewed.delete(id);
+  render();
+  focusMatch(match,true);
+};
+
+// Keep approvals tied to file identity and invalidate them when the output changes.
 function refresh() {
-  reviewed.clear();
+  const prior=new Map(results.map(r=>[r.id,r.clean]));
   results=sanitize(files,manual);
+  results.forEach((r,i)=>{
+    r.id=files[i].id;
+    if (prior.get(r.id)!==r.clean) reviewed.delete(r.id);
+  });
+  match=0;
+  message();
   render();
 }
 function replaceAll(list,isDemo=false) {
   version++;
-  files=list;
+  files=list.map(f=>({...f,id:++nextId}));
   current=0;
   example=isDemo;
   manual=[];
-  message();
+  redo=[];
+  selected='';
+  exportAction=null;
+  reviewed.clear();
   refresh();
+  view(false);
+}
+function removeFile(index) {
+  if(files.length===1) return replaceAll([]);
+  version++;
+  const [file]=files.splice(index,1);
+  reviewed.delete(file.id);
+  manual=manual.filter(r=>r.id!==file.id);
+  redo=redo.filter(r=>r.id!==file.id);
+  if (index<current || current===files.length) current--;
+  refresh();
+}
+const errors={
+  count:['В наборе может быть до 20 файлов.','A batch can have at most 20 files.'],
+  size:['Общий размер превышает 2 МБ.','The batch exceeds 2 MB.'],
+  empty:['В файле нет текста.','Empty input.'],
+  format:['Нужен текст в UTF-8 без двоичных данных.','Use UTF-8 text without binary data.'],
+  read:['Не удалось прочитать файл.','Could not read the file.']
+};
+function validateSize(count,size) {
+  if(count>20) throw Error('count');
+  if(size>2000000) throw Error('size');
 }
 function addFiles(list) {
   const prior=example?[]:files;
   const next=prior.concat(list);
-  if (next.length>20 || new Blob(next.map(f=>f.text)).size>2000000) throw Error();
-  if (list.some(f=>!f.text || /[\x00-\x08\x0b\x0e-\x1f]/.test(f.text))) throw Error();
-  if (example) manual=[];
-  example=false;
+  validateSize(next.length,new Blob(next.map(f=>f.text)).size);
+  for(const f of list) {
+    if(!f.text) throw Error('empty');
+    if(/[\x00-\x08\x0b\x0e-\x1f]/.test(f.text)) throw Error('format');
+  }
+  if (example) return replaceAll(list);
   current=prior.length;
-  files=next;
-  message();
+  files=prior.concat(list.map(f=>({...f,id:++nextId})));
   refresh();
+  view(false);
 }
 async function loadFiles(items) {
-  if (!items.length) return;
+  if(!items.length) return;
   const ticket=++version;
   try {
-    if (items.length>20 || items.reduce((n,f)=>n+f.size,0)>2000000) throw Error();
-    const decoder=new TextDecoder('utf-8',{fatal:true});
-    const list=await Promise.all(items.map(async f=>({name:f.name,text:decoder.decode(await f.arrayBuffer())})));
-    if (ticket===version) addFiles(list);
-  } catch {
-    if (ticket===version) message('Набор не добавлен. Проверьте формат UTF-8, размер и количество файлов. Пустые файлы не поддерживаются.','Batch rejected. Use nonempty UTF-8 files within the size and file count limits.');
+    validateSize(items.length,items.reduce((sum,f)=>sum+f.size,0));
+    const list=await Promise.all(items.map(async f=>{
+      const bytes=await f.arrayBuffer();
+      try {return {name:f.name,text:new TextDecoder('utf-8',{fatal:true}).decode(bytes)};}
+      catch {throw Error('format');}
+    }));
+    if(ticket!==version) return;
+    if(document.querySelector('dialog[open]')) {
+      message('Загрузка прервана. Добавьте файлы ещё раз.','Import interrupted. Add the files again.');
+      return;
+    }
+    addFiles(list);
+  } catch(e) {
+    if(ticket===version) message(...(errors[e.message]||errors.read));
   }
 }
 $('open').onclick=()=>$('picker').click();
 $('picker').onchange=e=>{loadFiles([...e.target.files]);e.target.value='';};
 window.ondragover=e=>e.preventDefault();
-window.ondrop=e=>{e.preventDefault();loadFiles([...e.dataTransfer.files]);};
-$('paste').onclick=()=>$('modal').showModal();
+window.ondrop=e=>{
+  e.preventDefault();
+  if (!document.querySelector('dialog[open]')) loadFiles([...e.dataTransfer.files]);
+};
+$('paste').onclick=()=>{$('pasteError').textContent='';$('input').value='';$('modal').showModal();};
 $('modal').onclose=()=>{$('input').value='';};
-$('cancel').onclick=()=>$('modal').close();
 $('add').onclick=()=>{
   try {addFiles([{pasted:true,text:$('input').value}]);$('modal').close();}
-  catch {alert(t('Введите непустой текст и проверьте лимиты размера и количества файлов.','Enter nonempty text and check the size and file count limits.'));}
+  catch(e) {$('pasteError').textContent=t(...(errors[e.message]||errors.read));}
 };
 $('reset').onclick=()=>replaceAll([]);
-$('demo').onclick=()=>{if (!files.length || confirm(t('Заменить текущие файлы примером?','Replace the current files with the demo?'))) replaceAll(demo,true);};
+$('demo').onclick=()=>{if(!files.length || confirm(t('Заменить текущие файлы примером?','Replace the current files with the demo?'))) replaceAll(demo,true);};
+
 document.onselectionchange=()=>{
   const s=getSelection();
   selection=s.rangeCount && $('original').contains(s.getRangeAt(0).commonAncestorContainer)?s.toString():'';
   $('hide').disabled=!selection.trim();
 };
+function countMatches() {
+  if(!selected) return;
+  let total=0;
+  $('affected').replaceChildren();
+  files.forEach(({text},index)=>{
+    if ($('one').checked && index!==current) return;
+    let count=0;
+    for(let i=text.indexOf(selected);i>=0;i=text.indexOf(selected,i+1)) count++;
+    if (!count) return;
+    total+=count;
+    const li=document.createElement('li');
+    li.textContent=filename(index)+' · '+count;
+    $('affected').append(li);
+  });
+  $('count').textContent=t('Совпадений: ','Matches: ')+total;
+  $('apply').disabled=!total;
+}
+$('all').onchange=$('one').onchange=countMatches;
 $('hide').onmousedown=e=>e.preventDefault();
 $('hide').onclick=()=>{
   if (!selection.trim()) return;
-  manual.push(selection);
+  selected=selection;
+  $('all').checked=true;
+  countMatches();
+  $('scope').showModal();
+};
+$('scope').onclose=()=>{selected='';$('affected').replaceChildren();};
+$('apply').onclick=()=>{
+  manual.push({value:selected,id:$('one').checked?files[current].id:null});
+  redo=[];
+  $('scope').close();
   refresh();
-  message('Все точные совпадения скрыты с учётом регистра.','All exact, case-sensitive matches are hidden.');
 };
-$('undo').onclick=()=>{manual.pop();message();refresh();};
-$('approve').onclick=()=>{reviewed.add(current);render();};
-$('copy').onclick=async()=>{
-  if (pending(current)) return;
-  try {await navigator.clipboard.writeText(results[current].clean);message('Текст после замены скопирован.','Redacted text copied.');}
-  catch {message('Браузер запретил копирование. Выделите текст справа и скопируйте вручную.','Clipboard access denied. Select and copy the redacted text manually.');}
+$('undo').onclick=()=>{redo.push(manual.pop());refresh();};
+$('redo').onclick=()=>{manual.push(redo.pop());refresh();};
+
+function requestExport(action,single=false) {
+  const indices=single?[current]:files.map((_,i)=>i);
+  const remaining=indices.filter(pending);
+  if (!remaining.length) return action();
+  const blocked=remaining.some(risky);
+  exportAction={action,index:remaining.find(risky)??remaining[0]};
+  $('notice').textContent=t('Осталось проверить: ','Unchecked files: ')+remaining.length+'. '+
+    (blocked?t('Проверьте вкладки со знаком ⚠ и отметьте их как проверенные.','Review the tabs marked ⚠ and check the review box.')
+      :t('Автопоиск может пропустить личные данные.','Automatic detection can miss private data.'));
+  $('proceed').hidden=blocked;
+  $('gate').showModal();
+}
+$('inspect').onclick=()=>{
+  $('gate').close();
+  goTo(exportAction.index);
+  $('workspace').scrollIntoView({block:'nearest'});
 };
-$('download').onclick=()=>{
-  if (results.some((_,i)=>pending(i))) return;
+$('proceed').onclick=()=>{$('gate').close();exportAction.action();};
+async function copyText(value,preview=false) {
+  try {
+    await navigator.clipboard.writeText(value);
+    if(preview) $('copyStatus').textContent=t('Markdown скопирован.','Markdown copied.');
+    else message('Текст скопирован.','Redacted text copied.');
+  } catch {
+    const hint=['Скопируйте выделенный текст вручную.','Copy the selected text manually.'];
+    if(preview) {
+      $('output').select();
+      $('copyStatus').textContent=t(...hint);
+    } else {
+      view(true);
+      getSelection().selectAllChildren($('clean'));
+      message(...hint);
+    }
+  }
+}
+$('copy').onclick=()=>requestExport(()=>copyText(results[current].clean),true);
+$('markdown').onclick=()=>requestExport(()=>{
+  $('copyStatus').textContent='';
+  $('output').value=markdownText(results);
+  $('preview').showModal();
+});
+$('copyMarkdown').onclick=()=>copyText($('output').value,true);
+$('preview').onclose=()=>{$('output').value='';};
+$('download').onclick=()=>requestExport(()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(zipClean(results));
   a.download='redacted.zip';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-};
+});
+localize();
 replaceAll(demo,true);

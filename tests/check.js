@@ -74,3 +74,17 @@ async function regressions() {
   await checkZip();
 }
 regressions();
+
+const {markdownText}=require('../zip');
+const scoped=sanitize([
+  {id:1,name:'private.log',text:'Person\r\n\r\npassword: DEMO_ONLY\n````'},
+  {id:2,name:'private.log',text:'Person\n[2001:db8::1]'}
+],[{value:'Person',id:1}]);
+assert.deepEqual(scoped[0].spans.map(s=>[s.line,s.reason]),[[1,'manual'],[3,'field']]);
+assert.equal(scoped[1].spans[0].reason,'ipv6');
+assert.equal(scoped[1].clean,'Person\n[ip-01]');
+assert.equal(markdownText(scoped),
+  '## file-01.txt\n\n`````text\n[REDACTED]\n\npassword: [REDACTED]\n````\n`````\n\n## file-02.txt\n\n```text\nPerson\n[ip-01]\n```');
+assert.equal(markdownText([]),'');
+assert.equal(sanitize([{text:'password: |\n  DEMO_ONLY'}])[0].spans[0].reason,'yaml');
+assert.equal(sanitize([{text:'{"password":123}'}])[0].spans[0].reason,'json');

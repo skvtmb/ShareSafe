@@ -3,28 +3,87 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>ShareSafe · Проверка файлов</title>
+<title>ShareSafe</title>
 <link rel="stylesheet" href="style.css">
-<header><div class="wrap bar">
-<strong><svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true"><path fill="#94efb4" d="M16 1 31 7v11q-2 12-15 17Q3 30 1 18V7Z"/><path stroke="#112c26" stroke-width="3" fill="none" d="m9 17 5 5 10-11"/></svg>ShareSafe</strong>
-<div class="actions"><span data-en="● On-device processing">● Обработка на устройстве</span><button id="lang" type="button">EN</button></div></div></header>
+<body>
+<header><div class="wrap row">
+  <strong class="brand"><svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true"><path fill="currentColor" d="M16 1 31 7v11q-2 12-15 17Q3 30 1 18V7Z"/><path stroke="white" stroke-width="3" fill="none" d="m9 17 5 5 10-11"/></svg>ShareSafe</strong>
+  <span class="privacy" data-en="Processed on this device">Обработка на устройстве</span>
+  <div class="actions"><button id="theme" class="quiet"></button><button id="lang" class="quiet" data-icon="globe"><span>EN</span></button></div>
+</div></header>
 <main class="wrap">
-<div class="bar title"><h1 data-en="Review files">Проверка файлов</h1><button id="reset" data-en="Clear all">Очистить всё</button></div>
-<div class="drop" id="drop">
-<div><b data-en="Drop logs and configuration files here">Перетащите логи и конфигурации сюда</b><small data-en="UTF-8 text · up to 20 files · 2 MB total">Текст UTF-8 · до 20 файлов · до 2 МБ суммарно</small></div>
-<div class="actions"><button id="paste" data-en="Paste text">Вставить текст</button><button class="primary" id="open" data-en="＋ Choose files">＋ Выбрать файлы</button></div>
-<input type="file" multiple hidden id="picker"></div>
-<dialog id="modal"><h2 data-en="Paste text">Вставьте текст</h2><textarea id="input" placeholder="Лог или конфигурация" spellcheck="false" autocomplete="off"></textarea><div class="actions"><button id="cancel" data-en="Cancel">Отмена</button><button class="primary" id="add" data-en="Review">Проверить</button></div></dialog>
-<p id="status" role="status"></p>
-<div class="bar info"><div id="hint"></div><button id="demo" data-en="Open 502 demo">Открыть демо 502</button></div>
-<nav id="tabs" aria-label="Файлы"></nav>
-<div id="review" hidden><span id="warning"></span> <button id="approve" data-en="I reviewed the output">Я проверил результат</button></div>
-<section>
-<div class="pane"><div class="bar label"><span data-en="Original">Оригинал</span> <button id="hide" disabled data-en="Hide selection">Скрыть выделенное</button></div><pre id="original"></pre></div>
-<div class="pane"><div class="bar label"><span data-en="Redacted">После замены</span> <button id="copy" data-en="Copy">Копировать</button></div><pre id="clean"></pre></div>
-</section>
-<div class="bar tools"><div id="stats"></div><button id="undo" data-en="Undo manual redaction">Отменить ручную замену</button></div>
-<div class="bar foot"><div><b data-en="Review all files before sharing">Проверьте все файлы перед отправкой</b><small data-en="Automatic detection can miss sensitive data. The ZIP contains only processed text under names like file-01.txt and file-02.txt.">Автопоиск может пропустить данные. В ZIP попадут только тексты после замен под именами file-01.txt, file-02.txt и т. д.</small></div><button class="primary" id="download" data-en="Download ZIP ↓">Скачать ZIP ↓</button></div>
+  <div class="row heading">
+    <div><h1 data-en="Review files">Проверка файлов</h1>
+    <p data-en="Drop UTF-8 logs or configs here · 20 files, 2 MB total">Перетащите логи или конфигурации в UTF-8 · До 20 файлов и 2 МБ</p></div>
+    <div class="actions">
+      <button id="paste" data-icon="paste"><span data-en="Paste text">Вставить текст</span></button>
+      <button id="open" class="primary" data-icon="plus"><span data-en="Add files">Добавить файлы</span></button>
+      <input id="picker" type="file" multiple hidden>
+    </div>
+  </div>
+  <div class="row info">
+    <div class="actions"><b id="sample" data-en="502 demo">Демо 502</b>
+      <span id="hint"></span><button id="demo" class="link" data-en="Open demo">Открыть демо</button></div>
+    <button class="quiet" data-icon="trash" id="reset"><span data-en="Clear all">Очистить всё</span></button>
+  </div>
+  <p id="status" role="status"></p>
+  <section id="workspace">
+    <nav id="tabs"></nav>
+    <div id="warning" role="alert" hidden></div>
+    <div class="row toolbar">
+      <div class="actions">
+        <button id="prev" class="square" data-icon="left"></button><b id="position"></b>
+        <button id="next" class="square" data-icon="right"></button>
+        <strong id="category"></strong><span id="reason" aria-live="polite"></span>
+      </div>
+      <div class="actions history"><button id="undo" class="quiet" data-icon="undo"><span data-en="Undo">Отменить</span></button>
+        <button id="redo" class="quiet" data-icon="redo"><span data-en="Redo">Повторить</span></button></div>
+    </div>
+    <div id="switcher"><button id="before" data-en="Original">Оригинал</button><button id="after" data-en="Redacted">После замены</button></div>
+    <div id="panes">
+      <div class="pane"><div class="row label"><b data-en="Original">Оригинал</b><button id="hide" class="link" data-icon="hide" disabled><span data-en="Hide selection">Скрыть выделенное</span></button></div><pre id="original" tabindex="0"></pre></div>
+      <div class="pane"><div class="row label"><b data-en="Redacted">После замены</b><button id="copy" class="link" data-icon="copy"><span data-en="Copy">Копировать</span></button></div><pre id="clean" tabindex="0"></pre></div>
+    </div>
+    <div class="row review">
+      <label><input id="approve" type="checkbox"><b data-en="I reviewed this file">Файл проверен</b></label>
+      <div class="actions"><progress id="progress"></progress><span id="stats"></span><button class="link" id="pending"></button></div>
+    </div>
+  </section>
+  <div id="empty" hidden data-en="Drop files here or paste text to begin.">Перетащите файлы сюда или вставьте текст.</div>
+  <div class="row export">
+    <div><b data-en="Review before sharing">Проверьте перед отправкой</b>
+      <p data-en="Detection can miss sensitive data. Exports use generic filenames.">Автопоиск может пропустить данные. При экспорте имена файлов заменяются.</p></div>
+    <div class="actions">
+      <button id="markdown" data-icon="code"><span data-en="Markdown for AI">Markdown для ИИ</span></button>
+      <button id="download" class="primary" data-icon="download"><span data-en="Download ZIP">Скачать ZIP</span></button>
+    </div>
+  </div>
 </main>
+<dialog id="modal" aria-labelledby="pasteTitle">
+  <h2 id="pasteTitle" data-en="Paste text">Вставьте текст</h2>
+  <textarea id="input" autofocus spellcheck="false" autocomplete="off"></textarea>
+  <p role="alert" id="pasteError"></p>
+  <div class="actions"><button data-close data-en="Cancel">Отмена</button><button class="primary" id="add" data-en="Review">Проверить</button></div>
+</dialog>
+<dialog id="scope" aria-labelledby="scopeTitle">
+  <h2 id="scopeTitle" data-en="Hide exact matches">Скрыть точные совпадения</h2>
+  <p data-en="Matches are case-sensitive.">Регистр учитывается.</p>
+  <label><input type="radio" name="scope" id="all" checked><span data-en="All files">Все файлы</span></label>
+  <label><input type="radio" name="scope" id="one"><span data-en="Current file only">Только этот файл</span></label>
+  <b id="count"></b><ul id="affected"></ul>
+  <div class="actions"><button data-close data-en="Cancel">Отмена</button><button id="apply" class="primary" data-en="Hide">Скрыть</button></div>
+</dialog>
+<dialog id="gate" aria-labelledby="gateTitle">
+  <h2 id="gateTitle" data-en="Review pending">Остались непроверенные файлы</h2>
+  <p id="notice"></p>
+  <div class="actions"><button data-close data-en="Cancel">Отмена</button><button id="proceed" data-en="Continue anyway">Продолжить</button><button id="inspect" class="primary" data-en="Review first">К проверке</button></div>
+</dialog>
+<dialog id="preview" aria-labelledby="previewTitle">
+  <h2 id="previewTitle" data-en="Markdown for AI">Markdown для ИИ</h2>
+  <p data-en="Only this text will be copied. Nothing is sent automatically.">В буфер попадёт только этот текст. Программа ничего не отправляет.</p>
+  <textarea id="output" readonly spellcheck="false" aria-label="Markdown"></textarea>
+  <p id="copyStatus" role="status"></p>
+  <div class="actions"><button data-close data-en="Close">Закрыть</button><button class="primary" id="copyMarkdown" data-en="Copy Markdown">Копировать Markdown</button></div>
+</dialog>
 <script src="redact.js"></script><script src="zip.js"></script><script src="app.js"></script>
-</html>
+</body></html>

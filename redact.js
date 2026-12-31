@@ -27,7 +27,7 @@ function yamlBlocks(text,hits,warnings) {
       end=lines[j].index+row.length;
       i=j;
     }
-    hits.push({start,end,type:'secret'});
+    hits.push({start,end,type:'secret',reason:'yaml'});
     if (uncertain) warnings.push(number);
   }
 }
@@ -43,7 +43,7 @@ function scanJSON(text,hits,scan) {
       if (!depth) start=match.index;
       if (token==='{' || token==='[') depth++;
       if (token==='}' || token===']') depth--;
-      if (!depth) hits.push({type:'secret',start,end,quoted:true});
+      if (!depth) hits.push({type:'secret',start,end,quoted:true,reason:'json'});
       sensitive=false;
       continue;
     }
@@ -63,7 +63,7 @@ function scanAddresses(text,base,hits) {
     try {
       const key=new URL('http://['+value+']/').hostname;
       const start=base+match.index;
-      hits.push({type:'ip',start,end:start+value.length,key});
+      hits.push({type:'ip',start,end:start+value.length,key,reason:'ipv6'});
     } catch { /* Not a valid address. */ }
   }
 }
@@ -75,21 +75,21 @@ function sanitize(files, manual = []) {
     for (const [alias] of text.matchAll(/\b(?:host|ip|email)-\d+\b/gi)) reserved.add(alias.toLowerCase());
   }
   const rules = [
-    ['secret', /-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|$)/gi],
-    ['secret', new RegExp(String.raw`[?&][\w.-]*${secretKey.source}[\w.-]*[ \t]*=[ \t]*([^&#\s]+)`, 'gi'), 1],
-    ['secret', new RegExp(String.raw`(?:^|[\s"'{,])(?:[\w.-]*${secretKey.source}[\w.-]*)["']?[ \t]*[:=][ \t]*("(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\r\n]+)`, 'gim'), 1],
-    ['secret', /\b(?:bearer|basic)[ \t]+([^\s,;]+)/gi, 1],
-    ['secret', /\b[\w+.-]{1,32}:\/\/([^\s/?#]+)@/gi, 1],
-    ['secret', /\b(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[baprs]-)[\w.-]{8,}|\beyJ[\w-]+\.[\w-]+\.[\w-]+/g],
-    ['email', /[\w.%+-]{1,100}@[\w.-]{1,253}\.[a-z]{2,}/gi],
-    ['ip', /\b(?:\d{1,3}\.){3}\d{1,3}\b/g],
-    ['host', /\b(?:[a-z0-9][\w-]{0,62}\.){1,32}[a-z]{2,63}\b/gi]
+    ['secret', 'pem', /-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|$)/gi],
+    ['secret', 'query', new RegExp(String.raw`[?&][\w.-]*${secretKey.source}[\w.-]*[ \t]*=[ \t]*([^&#\s]+)`, 'gi'), 1],
+    ['secret', 'field', new RegExp(String.raw`(?:^|[\s"'{,])(?:[\w.-]*${secretKey.source}[\w.-]*)["']?[ \t]*[:=][ \t]*("(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\r\n]+)`, 'gim'), 1],
+    ['secret', 'auth', /\b(?:bearer|basic)[ \t]+([^\s,;]+)/gi, 1],
+    ['secret', 'credentials', /\b[\w+.-]{1,32}:\/\/([^\s/?#]+)@/gi, 1],
+    ['secret', 'token', /\b(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[baprs]-)[\w.-]{8,}|\beyJ[\w-]+\.[\w-]+\.[\w-]+/g],
+    ['email', 'email', /[\w.%+-]{1,100}@[\w.-]{1,253}\.[a-z]{2,}/gi],
+    ['ip', 'ipv4', /\b(?:\d{1,3}\.){3}\d{1,3}\b/g],
+    ['host', 'host', /\b(?:[a-z0-9][\w-]{0,62}\.){1,32}[a-z]{2,63}\b/gi]
   ];
-  return files.map(({text, name}, index) => {
+  return files.map(({text, name, id}, index) => {
     const hits = [], warnings = [];
     function scan(source,base) {
       scanAddresses(source,base,hits);
-      for (const [type, regex, capture] of rules) {
+      for (const [type, reason, regex, capture] of rules) {
         for (const match of source.matchAll(regex)) {
           const value = match[capture || 0];
           const offset = match.index + match[0].length - value.length;
@@ -101,7 +101,7 @@ function sanitize(files, manual = []) {
                 /^:\d+/.test(source.slice(offset+value.length,offset+value.length+12))) continue;
           }
           const start=base+offset;
-          hits.push({start,end:start+value.length,type});
+          hits.push({start,end:start+value.length,type,reason});
         }
       }
     }
@@ -115,24 +115,37 @@ function sanitize(files, manual = []) {
       if (/[|>]/.test(text)) yamlBlocks(text,hits,warnings);
       scan(text,0);
     }
-    for (const value of manual) {
+    for (const rule of manual) {
+      if (rule.id != null && rule.id !== id) continue;
+      const value=typeof rule==='string'?rule:rule.value;
       if (!value) continue;
       for (let i = text.indexOf(value); i >= 0; i = text.indexOf(value,i+1))
-        hits.push({start:i, end:i+value.length, type:'manual'});
+        hits.push({start:i, end:i+value.length, type:'manual',reason:'manual'});
     }
     const spans = [];
     for (const hit of hits.sort((a,b) => a.start-b.start || b.end-a.end)) {
       const prev = spans.at(-1);
       if (!prev || prev.end <= hit.start) spans.push(hit);
       else {
-        if (hit.end > prev.end || hit.type === 'secret') prev.type = 'secret';
-        if (hit.type === 'manual' && prev.type !== 'secret') prev.type = 'manual';
+        if (hit.end > prev.end) {
+          prev.type='secret';
+          prev.reason='overlap';
+        } else if (hit.type==='secret' && prev.type!=='secret') {
+          prev.type='secret';
+          prev.reason=hit.reason;
+        }
+        if (hit.type==='manual' && prev.type!=='secret') {prev.type='manual';prev.reason='manual';}
         prev.end = Math.max(prev.end, hit.end);
       }
     }
-    let pos = 0, clean = '';
+    let pos = 0, line = 1, lineStart = 0, clean = '';
     for (const span of spans) {
       const {start,end,type} = span;
+      for (let i=lineStart;i<start;i++) {
+        if (text[i]==='\n' || (text[i]==='\r' && text[i+1]!=='\n')) line++;
+      }
+      lineStart=start;
+      span.line=line;
       let replacement = span.quoted ? '"[REDACTED]"' : '[REDACTED]';
       if (type !== 'secret' && type !== 'manual') {
         if (!groups.has(type)) groups.set(type,new Map());

@@ -27,3 +27,15 @@ function zipClean(files) {
   return new Blob([...local,...central,end],{type:'application/zip'});
 }
 if (typeof module !== 'undefined') module.exports = zipClean;
+
+// A fence longer than any run in the body keeps embedded Markdown inside the block.
+function markdownText(files) {
+  return files.map(({output,clean})=>{
+    const body=clean.replace(/\r\n?/g,'\n');
+    let length=3;
+    for (const [run] of body.matchAll(/`+/g)) length=Math.max(length,run.length+1);
+    const fence='`'.repeat(length);
+    return '## '+output+'\n\n'+fence+'text\n'+body+(body.endsWith('\n')?'':'\n')+fence;
+  }).join('\n\n');
+}
+if (typeof module !== 'undefined') module.exports.markdownText=markdownText;

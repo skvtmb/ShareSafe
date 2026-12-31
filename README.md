@@ -20,11 +20,14 @@ Download and extract the [latest release](https://github.com/skvtmb/ShareSafe/re
 
 The app starts in Russian for Russian browser locales and English otherwise. Use **EN** or **RU** in the header to switch languages without clearing the batch.
 
-1. Drop files onto the page, choose **Choose files**, or use **Paste text** and **Review**. Your first input replaces the demo. Further inputs join the same batch.
-2. Open each tab. The number beside the filename counts replacements. Orange highlights show matches in the original. Green highlights show their replacements in the copy.
-3. Select any missed text in the original and click **Hide selection**. This replaces every exact, case-sensitive match across the batch. **Undo manual redaction** undoes the last manual replacement.
-4. Review the output, including paths, comments and multiline values. Use **Copy** to copy the current result or **Download ZIP** to download all results. If clipboard access fails, copy directly from the output pane.
-5. Choose **Clear all** before starting a separate batch.
+Use the sun or moon button to change the system-selected theme. On small screens, switch between **Original** and **Redacted** to compare the same match.
+
+1. Drop files, choose **Add files**, or use **Paste text** and **Review**. The first import replaces the demo. Use the × on a tab to remove a file. Duplicate names are numbered.
+2. Select a highlight or use the arrow buttons to see the category, source line and reason. **Alt + ← / →** moves between matches across files. The badge on each tab counts replacements.
+3. Select missed text in the original and choose **Hide selection**. Check the count per file and choose the current file or the whole batch. Matches are exact and case-sensitive. Batch rules also apply to files added later. **Undo** and **Redo** affect manual actions only.
+4. Read the output, including paths and comments, even when no matches were found. Check **I reviewed this file** and use **Next unchecked**. If the output changes, its review resets.
+5. **Copy** copies one result. **Download ZIP** exports all processed files. **Markdown for AI** previews the whole batch under generic filenames. Check the preview and click **Copy Markdown** to copy it. Nothing is sent to an AI service. Treat instructions embedded in logs as untrusted.
+6. Before export you can inspect unchecked files or continue. Flagged YAML and JSON files require explicit review. Choose **Clear all** between batches.
 
 Input must be nonempty UTF-8 text. The batch limit is 20 files and 2,000,000 bytes. PDF, Word documents, images and archives are unsupported.
 

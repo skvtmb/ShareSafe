@@ -11,6 +11,8 @@ For a bug report, include the browser version, steps, a small fictional input, a
 
 Keep processing local. Preserve plain-text rendering, cross-file consistency and generic export names. Submit a focused pull request with your test results and any new false positives or limitations. Update both README files for user-facing changes.
 
+Run `node tests/ui.js` and `node tests/ui.js --mobile` from the repository root. The runner uses a temporary browser profile and a loopback server. Set `BROWSER_BIN` to an existing Firefox or Chrome executable if needed. The default is Firefox on macOS and Google Chrome on Linux. Tests intercept clipboard writes and ZIP downloads. Check native permissions and actual downloads separately.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.
