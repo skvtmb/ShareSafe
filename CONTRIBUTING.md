@@ -37,6 +37,8 @@ Run `node study/decisions.js` and `node study/ablation.js` for the [v1.1.0 compa
 
 Run `node study/utility.js` for [SS-51–54](docs/release-1.2.ru.md). Annotate secrets separately from facts to preserve. Exercise all three exports. A masked field at the expected line number cannot count as evidence. Keep combinatorial experiments out of the website.
 
+Run `node study/experiment.js design` for the [SS-55–57 rehearsal](docs/release-1.3.ru.md). Preserve legacy schedules and do not rewrite active assignments. Check position, family and transition counts, including withdrawal. Keep raw forms, adjudications, pilot justifications and session files outside the repository. Publish synthetic controls separately from any future approved aggregates.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.

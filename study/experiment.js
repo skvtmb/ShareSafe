@@ -119,12 +119,22 @@ module.exports={template,simulate,fit,hints,benchmark,prepare,report};
 if(require.main===module) {
   const [action,file,count,input]=process.argv.slice(2);
   const trial=require('./trial'),feedback=require('./feedback');
+  const balanced=require('./balanced'),agreement=require('./agreement');
   const print=data=>console.log(JSON.stringify(data,null,2));
-  if(action==='context-template') fs.writeFileSync(file,JSON.stringify(feedback.template(),null,2),{flag:'wx'});
+  if(action==='balanced') balanced.prepare(file,balanced.plan(read(count),input==='--simulate'?null:read(input),input==='--simulate'));
+  else if(action==='experts') agreement.prepare(file);
+  else if(action==='agreement') agreement.review(input,read(file),read(count));
+  else if(action==='resolve') print(agreement.resolve(read(file),read(count),read(input)));
+  else if(action==='schedule') print(balanced.inspect(read(file)));
+  else if(action==='design') print(require('./design')());
+  else if(action==='context-template') fs.writeFileSync(file,JSON.stringify(feedback.template(),null,2),{flag:'wx'});
   else if(action==='context-study') print({...feedback.run(file==='--simulate'?feedback.template(true):read(file),file==='--simulate'),sources:trial.version()});
   else if(action==='trial') trial.prepare(file,trial.plan(read(count),input==='--simulate'?null:read(input),input==='--simulate'));
-  else if(action==='rebuild') trial.prepare(count,read(file));
-  else if(action==='outcomes') print(trial.outcomes(read(file),read(count)));
+  else if(action==='rebuild'||action==='outcomes') {
+    const m=read(file),current=m.study===balanced.study;
+    if(action==='rebuild') (current?balanced:trial).prepare(count,m);
+    else print((current?require('./responses'):trial).outcomes(m,read(count)));
+  }
   else if(action==='coverage') require('./coverage').run();
   else if(action==='metrics') require('./metrics').run(file==='--json').catch(()=>{console.error('Metrics check failed');process.exitCode=1;});
   else if(action==='template') fs.writeFileSync(file,JSON.stringify(template(),null,2),{flag:'wx'});
