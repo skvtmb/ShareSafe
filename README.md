@@ -46,6 +46,8 @@ The hosted demo loads static files from GitHub Pages. The app processes input lo
 
 The original files stay unchanged. The uncompressed `redacted.zip` contains only the processed text in tab order as `file-01.txt`, `file-02.txt` and so on. It contains no reverse mapping.
 
+For sensitive YAML fields using | or >, ShareSafe hides indented block contents. When it flags an uncertain boundary, review the indicated lines in each marked tab and confirm before copying that file or downloading the batch. Other multiline formats may still leak.
+
 Names, phone numbers, IPv6 addresses, short hostnames and unusual or multiline secrets can survive. Context can still identify people or organizations. Rules can also misclassify filenames or hide the rest of a line. Use the results for discussion only. Never run them as configuration. For particularly sensitive incidents, create a fictional example instead.
 
 ## Development

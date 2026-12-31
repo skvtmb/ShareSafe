@@ -18,17 +18,24 @@ function draw(el,file,after) {
   }
   el.append(file.text.slice(pos));
 }
+const reviewed = new Set();
+function pending(i) {
+  return results[i]?.warnings.length && !reviewed.has(i);
+}
 function render() {
   selection='';
   $('hide').disabled=true;
   $('undo').hidden=!manual.length;
-  $('copy').disabled=$('download').disabled=!files.length;
+  $('copy').disabled=!files.length || !!pending(current);
+  $('download').disabled=!files.length || results.some((_,i)=>pending(i));
+  $('review').hidden=!pending(current);
+  $('warning').textContent='Неясно, где заканчивается значение YAML. Проверьте строки ' + (results[current]?.warnings.join(', ') || '') + ' и текст ниже.';
   $('demo').hidden=example;
   $('hint').textContent=example?'Демо · Ошибка 502. Сравните порт в nginx.conf и compose.yml. Ваши файлы заменят пример.':'Выделите текст в оригинале, чтобы скрыть его во всех файлах.';
   $('tabs').replaceChildren();
   results.forEach((f,i)=>{
     const tab=document.createElement('button');
-    tab.textContent=f.name+' · '+f.spans.length;
+    tab.textContent=(pending(i)?'⚠ ':'')+f.name+' · '+f.spans.length;
     tab.className=i===current?'active':'';
     tab.onclick=()=>{current=i;message();render();};
     $('tabs').append(tab);
@@ -39,6 +46,7 @@ function render() {
   $('stats').textContent='Файлов: '+results.length+'   ·   Всего замен: '+results.reduce((n,f)=>n+f.spans.length,0);
 }
 function refresh() {
+  reviewed.clear();
   results=sanitize(files,manual);
   render();
 }
@@ -101,11 +109,14 @@ $('hide').onclick=()=>{
   message('Все точные совпадения скрыты с учётом регистра.');
 };
 $('undo').onclick=()=>{manual.pop();message();refresh();};
+$('approve').onclick=()=>{reviewed.add(current);render();};
 $('copy').onclick=async()=>{
+  if (pending(current)) return;
   try {await navigator.clipboard.writeText(results[current].clean);message('Текст после замены скопирован.');}
   catch {message('Браузер запретил копирование. Выделите текст справа и скопируйте вручную.');}
 };
 $('download').onclick=()=>{
+  if (results.some((_,i)=>pending(i))) return;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(zipClean(results));
   a.download='redacted.zip';

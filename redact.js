@@ -1,4 +1,35 @@
 'use strict';
+
+// YAML block scalars end at the next sibling. Keep original offsets for highlighting.
+function yamlBlocks(text,hits,warnings) {
+  const lines = [...text.matchAll(/([^\r\n]*)(?:\r\n|[\r\n]|$)/g)];
+  const header = /^([ \t]*(?:-[ \t]+)*)["']?[\w.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|authorization|cookie|credential|pwd)[\w.-]*["']?\s*:\s*([|>].*)$/i;
+  for (let i=0; i<lines.length; i++) {
+    const line=lines[i][1], match=header.exec(line);
+    if (!match) continue;
+    const number=i+1, indent=match[1].length, start=lines[i].index+line.length-match[2].length;
+    let end=lines[i].index+line.length;
+    let uncertain=match[1].includes('\t') || !/^[|>](?:[+-]?[1-9]?|[1-9][+-])?\s*(?:#.*)?$/.test(match[2]);
+    let depth=0;
+    for (let j=i+1; j<lines.length; j++) {
+      const row=lines[j][1];
+      if (!row.trim()) continue;
+      const spaces=row.search(/\S/);
+      if (row.slice(0,spaces).includes('\t')) uncertain=true;
+      if (spaces<=indent) {
+        if (!/^\s*(?:#|-|[\w."' -]+\s*:)/.test(row)) uncertain=true;
+        break;
+      }
+      if (!depth) depth=spaces;
+      if (spaces<depth) uncertain=true;
+      end=lines[j].index+row.length;
+      i=j;
+    }
+    hits.push({start,end,type:'secret'});
+    if (uncertain) warnings.push(number);
+  }
+}
+
 // Each pass works on original offsets. Replacements never become input to another rule.
 function sanitize(files, manual = []) {
   const groups = new Map();
@@ -13,7 +44,8 @@ function sanitize(files, manual = []) {
     ['host', /\b(?:[a-z0-9][\w-]{0,62}\.){1,32}[a-z]{2,63}\b/gi]
   ];
   return files.map(({text, name}, index) => {
-    const hits = [];
+    const hits = [], warnings = [];
+    if (/[|>]/.test(text)) yamlBlocks(text,hits,warnings);
     for (const [type, regex, capture] of rules) {
       for (const match of text.matchAll(regex)) {
         const value = match[capture || 0];
@@ -51,7 +83,7 @@ function sanitize(files, manual = []) {
       clean += text.slice(pos,start) + replacement;
       pos = end;
     }
-    return {name,text,spans,clean:clean+text.slice(pos),output:'file-'+String(index+1).padStart(2,'0')+'.txt'};
+    return {name,text,warnings,spans,clean:clean+text.slice(pos),output:'file-'+String(index+1).padStart(2,'0')+'.txt'};
   });
 }
 if (typeof module !== 'undefined') module.exports = sanitize;

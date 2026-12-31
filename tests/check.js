@@ -27,4 +27,31 @@ async function checkZip() {
     console.log('PASS: replacements, overlaps, archive names, CRC and UTF-8 content');
   } finally {fs.unlinkSync(zip);fs.rmdirSync(temp);}
 }
-checkZip();
+async function checkCopies(text, absent, present) {
+  const [file] = sanitize([{text}]);
+  function verify(value) {
+    for (const token of absent) assert(!value.includes(token), 'Unexpected ' + token);
+    for (const token of present) assert(value.includes(token), 'Missing ' + token);
+  }
+  verify(file.clean);
+  const bytes = Buffer.from(await zipClean([file]).arrayBuffer());
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sharesafe-'));
+  try {
+    const pathZip = path.join(dir,'out.zip');
+    fs.writeFileSync(pathZip,bytes);
+    verify(execFileSync('unzip',['-p',pathZip,'file-01.txt'],{encoding:'utf8'}));
+  } finally { fs.rmSync(dir,{recursive:true}); }
+}
+
+async function regressions() {
+  for (const marker of ['|','>','|-','|+','>-','>+','|2-']) {
+    for (const nl of ['\n','\r\n']) {
+      await checkCopies(['app:', '  password: '+marker+' # example','    DEMO_A','','    DEMO_B','  port: 8000'].join(nl),
+        ['DEMO_A','DEMO_B'], ['password: [REDACTED]', nl+'  port: 8000']);
+    }
+  }
+  await checkCopies('- token: >\n    DEMO_END',['DEMO_END'],['[REDACTED]']);
+  assert.deepEqual(sanitize([{text:'app:\n  password: |\n  unclear'}])[0].warnings,[2]);
+  await checkZip();
+}
+regressions();
