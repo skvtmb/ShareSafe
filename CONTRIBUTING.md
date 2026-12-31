@@ -13,6 +13,12 @@ Keep processing local. Preserve plain-text rendering, cross-file consistency and
 
 Run `node tests/ui.js` and `node tests/ui.js --mobile` from the repository root. The runner uses a temporary browser profile and a loopback server. Set `BROWSER_BIN` to an existing Firefox or Chrome executable if needed. The default is Firefox on macOS and Google Chrome on Linux. Tests intercept clipboard writes and ZIP downloads. Check native permissions and actual downloads separately.
 
+## Adding a utility regression
+
+Use fictional inputs only. In [incidents.js](tests/fixtures/incidents.js), give each case a family and a unique ID. Each annotation specifies the field, its unique literal within that file and the expected replacement. The helper computes UTF-16 offsets. Keep the demo fixture in sync with app.js. The browser test checks this.
+
+For gateway cases, list facts absent from the source separately from facts deliberately lost after a manual replacement. A missing required fact produces `missing`, a removed required fact produces `lost`. Both can be expected outcomes. Run `node tests/check.js` offline and check the per-format totals. A changed span, exposed field, wrong alias, unexpected loss or different archive entry must fail. Inspect the case locally by ID. Keep original values out of failure messages.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.

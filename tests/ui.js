@@ -10,6 +10,7 @@ const bin=process.env.BROWSER_BIN || (process.platform==='darwin'?'/Applications
 const firefox=/firefox/i.test(bin);
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'sharesafe-browser-'));
 const assets=['/style.css','/app.js','/redact.js','/zip.js','/tests/browser.js'];
+const baseline=require('./fixtures/incidents')[0].files.map(({name,text})=>({name,text}));
 const page=fs.readFileSync(path.join(root,'index.html'),'utf8')
   .replace('</body>','<script src="tests/browser.js"></script></body>');
 const server=http.createServer((req,res)=>{
@@ -21,6 +22,7 @@ const server=http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(page);
   } else if(assets.includes(url.pathname)) {
     res.writeHead(200,{'Content-Type':url.pathname.endsWith('.css')?'text/css':'text/javascript; charset=utf-8'});
+    if(url.pathname==='/tests/browser.js') res.write("'use strict';\nconst referenceDemo="+JSON.stringify(baseline)+";\n");
     res.end(fs.readFileSync(path.join(root,url.pathname)));
   } else res.writeHead(404).end();
 });

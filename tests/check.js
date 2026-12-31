@@ -73,7 +73,7 @@ async function regressions() {
   assert.deepEqual(sanitize([{text:'app:\n  password: |\n  unclear'}])[0].warnings,[2]);
   await checkZip();
 }
-regressions();
+regressions().then(require('./utility')).catch(error=>{console.error(error.message);process.exitCode=1;});
 
 const {markdownText}=require('../zip');
 const scoped=sanitize([
@@ -88,3 +88,7 @@ assert.equal(markdownText(scoped),
 assert.equal(markdownText([]),'');
 assert.equal(sanitize([{text:'password: |\n  DEMO_ONLY'}])[0].spans[0].reason,'yaml');
 assert.equal(sanitize([{text:'{"password":123}'}])[0].spans[0].reason,'json');
+
+const multiline='note\r\npassword: DEMO port=8080\rtoken: ONE TWO';
+assert.deepEqual(sanitize([{text:multiline}],[multiline])[0].fieldWarnings,[2,3]);
+assert.deepEqual(sanitize([{text:'password: | # example\n  DEMO'}])[0].fieldWarnings,[]);

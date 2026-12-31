@@ -77,7 +77,7 @@ function sanitize(files, manual = []) {
   const rules = [
     ['secret', 'pem', /-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|$)/gi],
     ['secret', 'query', new RegExp(String.raw`[?&][\w.-]*${secretKey.source}[\w.-]*[ \t]*=[ \t]*([^&#\s]+)`, 'gi'), 1],
-    ['secret', 'field', new RegExp(String.raw`(?:^|[\s"'{,])(?:[\w.-]*${secretKey.source}[\w.-]*)["']?[ \t]*[:=][ \t]*("(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\r\n]+)`, 'gim'), 1],
+    ['secret', 'field', new RegExp(String.raw`(?:^|[\s"'{,])(?:[\w.-]*${secretKey.source}[\w.-]*)["']?[ \t]*[:=][ \t]*((?:"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*')(?=[ \t\r\n]|$)|([^\r\n]+))`, 'gim'), 1],
     ['secret', 'auth', /\b(?:bearer|basic)[ \t]+([^\s,;]+)/gi, 1],
     ['secret', 'credentials', /\b[\w+.-]{1,32}:\/\/([^\s/?#]+)@/gi, 1],
     ['secret', 'token', /\b(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[baprs]-)[\w.-]{8,}|\beyJ[\w-]+\.[\w-]+\.[\w-]+/g],
@@ -86,7 +86,7 @@ function sanitize(files, manual = []) {
     ['host', 'host', /\b(?:[a-z0-9][\w-]{0,62}\.){1,32}[a-z]{2,63}\b/gi]
   ];
   return files.map(({text, name, id}, index) => {
-    const hits = [], warnings = [];
+    const hits = [], warnings = [], uncertainFields=[];
     function scan(source,base) {
       scanAddresses(source,base,hits);
       for (const [type, reason, regex, capture] of rules) {
@@ -101,7 +101,10 @@ function sanitize(files, manual = []) {
                 /^:\d+/.test(source.slice(offset+value.length,offset+value.length+12))) continue;
           }
           const start=base+offset;
+          // A space can be part of a password. Never split bare values at " port=".
           hits.push({start,end:start+value.length,type,reason});
+          if (reason==='field' && match[2] &&
+              (/^["']/.test(value) || /\S[ \t]+\S/.test(value))) uncertainFields.push(start);
         }
       }
     }
@@ -138,6 +141,19 @@ function sanitize(files, manual = []) {
         prev.end = Math.max(prev.end, hit.end);
       }
     }
+    // Keep source lines independent of manual spans that may cover multiple fields.
+    const fieldWarnings=[];
+    if (uncertainFields.length) {
+      const blocks=new Set(hits.filter(h=>h.reason==='yaml').map(h=>h.start));
+      let cursor=0, row=1;
+      for (const offset of uncertainFields) {
+        if (blocks.has(offset)) continue;
+        for (;cursor<offset;cursor++) {
+          if (text[cursor]==='\n' || (text[cursor]==='\r' && text[cursor+1]!=='\n')) row++;
+        }
+        if (fieldWarnings.at(-1)!==row) fieldWarnings.push(row);
+      }
+    }
     let pos = 0, line = 1, lineStart = 0, clean = '';
     for (const span of spans) {
       const {start,end,type} = span;
@@ -166,7 +182,7 @@ function sanitize(files, manual = []) {
     if (json) {
       try { JSON.parse(clean); } catch { jsonWarning=true; }
     }
-    return {name,text,warnings,jsonWarning,spans,clean,output:'file-'+String(index+1).padStart(2,'0')+'.txt'};
+    return {name,text,warnings,fieldWarnings,jsonWarning,spans,clean,output:'file-'+String(index+1).padStart(2,'0')+'.txt'};
   });
 }
 if (typeof module !== 'undefined') module.exports = sanitize;

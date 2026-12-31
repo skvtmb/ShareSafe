@@ -27,7 +27,7 @@ Use the sun or moon button to change the system-selected theme. On small screens
 3. Select missed text in the original and choose **Hide selection**. Check the count per file and choose the current file or the whole batch. Matches are exact and case-sensitive. Batch rules also apply to files added later. **Undo** and **Redo** affect manual actions only.
 4. Read the output, including paths and comments, even when no matches were found. Check **I reviewed this file** and use **Next unchecked**. If the output changes, its review resets.
 5. **Copy** copies one result. **Download ZIP** exports all processed files. **Markdown for AI** previews the whole batch under generic filenames. Check the preview and click **Copy Markdown** to copy it. Nothing is sent to an AI service. Treat instructions embedded in logs as untrusted.
-6. Before export you can inspect unchecked files or continue. Flagged YAML and JSON files require explicit review. Choose **Clear all** between batches.
+6. Before export you can inspect unchecked files or continue. Flagged YAML, JSON and ambiguous secret fields require explicit review. Choose **Clear all** between batches.
 
 Input must be nonempty UTF-8 text. The batch limit is 20 files and 2,000,000 bytes. PDF, Word documents, images and archives are unsupported.
 
@@ -44,6 +44,10 @@ Input must be nonempty UTF-8 text. The batch limit is 20 files and 2,000,000 byt
 Rules also look for authorization headers, some token formats, credentials in URLs and PEM private key blocks. Equivalent IPv6 addresses share an alias. Existing alias names in the batch are reserved. Adding files can change numbering, so review all tabs before copying.
 
 In complete JSON objects and arrays, sensitive values become the string "[REDACTED]". Check marked tabs for incomplete JSON or manual changes that break the structure. URL query replacements stop at the next parameter. Encoded secrets and unusual formats can escape detection.
+
+### Secret fields with spaces
+
+For `password: "example phrase" port=8080`, the quoted value is hidden and the port stays visible. For `password: example port=8080`, the rest of the line could belong to the password. ShareSafe hides it and requires review. It also flags unfinished quotes or text attached directly to a closing quote. Check the original before deciding what context to share.
 
 ## Privacy and limits
 
@@ -64,6 +68,8 @@ With Node.js 22 or later and `unzip` available, run:
 ```sh
 node tests/check.js
 ```
+
+Version 0.4.0 checks 15 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
 
 See [Contributing](CONTRIBUTING.md) for browser checks and [Security](SECURITY.md) for private reporting.
 

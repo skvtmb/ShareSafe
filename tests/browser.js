@@ -23,7 +23,18 @@
     const makeURL=URL.createObjectURL.bind(URL);
     URL.createObjectURL=blob=>{zip=blob;return makeURL(blob);};
     HTMLAnchorElement.prototype.click=function(){check(this.download==='redacted.zip','download name');};
+    check(JSON.stringify(demo)===JSON.stringify(referenceDemo),'demo fixture sync');
     check(results.length===3 && results[1].clean.includes('host-02:8080') && results[2].clean.includes('8000'),'demo ports');
+    for(let i=0;i<3;i++) {
+      goTo(i);
+      click('approve');click('copy');await Promise.resolve();
+      check(clipboard===results[i].clean && !/example\.org|192\.0\.2\.14|DEMO_ONLY/.test(clipboard),'demo copy '+i);
+    }
+    click('markdown');click('copyMarkdown');await Promise.resolve();
+    check(results.every(f=>clipboard.includes(f.clean)) && !/example\.org|192\.0\.2\.14|DEMO_ONLY/.test(clipboard),'demo markdown');
+    $('preview').close();
+    clipboard='';
+    goTo(0);
     const mobile=location.search==='?mobile';
     check((innerWidth<=700)===mobile && !!$('switcher').offsetWidth===mobile,'viewport');
     click('prev');
@@ -84,6 +95,16 @@
     }
     click('approve');click('copy');
     check(clipboard===results[0].clean,'reviewed copy');
+    click('reset');
+    paste('first line\npassword: DEMO port=8080');
+    for(const action of ['copy','download','markdown']) {
+      check(!$('warning').hidden && $('warning').textContent.includes('2'),'field warning line');
+      click(action);
+      check($('gate').open && $('proceed').hidden,'field review required');
+      click('inspect');click('lang');
+    }
+    click('approve');click('copy');await Promise.resolve();
+    check(clipboard==='first line\npassword: [REDACTED]','ambiguous field copy');
     click('reset');
     paste('db.example.org');
     click('approve');

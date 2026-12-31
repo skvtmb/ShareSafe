@@ -15,10 +15,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check JavaScript and test replacements and ZIP output
+      - name: Check JavaScript and test redaction, diagnostic facts and exports
         run: |
           node --version
-          for file in *.js tests/*.js; do node --check "$file"; done
+          for file in *.js tests/*.js tests/fixtures/*.js; do node --check "$file"; done
           node tests/check.js
       - name: Exercise desktop and mobile workflows in Chrome
         run: |

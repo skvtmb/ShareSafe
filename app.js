@@ -162,7 +162,7 @@ $('before').onclick=()=>view(false);
 $('after').onclick=()=>view(true);
 
 const pending=i=>!reviewed.has(files[i].id);
-const risky=i=>pending(i) && (results[i].warnings.length || results[i].jsonWarning);
+const risky=i=>pending(i) && (results[i].warnings.length || results[i].fieldWarnings.length || results[i].jsonWarning);
 function filename(i) {
   const name=f=>f.pasted?t('Текст','Text'):f.name;
   const value=name(files[i]);
@@ -208,11 +208,12 @@ function render() {
     ? t('Сравните порты в nginx.conf и compose.yml. Ваши файлы заменят пример.','Compare ports in nginx.conf and compose.yml. Adding files replaces this demo.')
     : t('Выделите текст в оригинале, чтобы скрыть его.','Select text in the original to hide it.');
   tabs();
-  const file=results[current] || {text:'',spans:[],warnings:[]};
-  const lines=file.warnings.join(', ');
+  const file=results[current] || {text:'',spans:[],warnings:[],fieldWarnings:[]};
+  const lines=file.warnings.join(', '), fields=file.fieldWarnings.join(', ');
   $('warning').hidden=!files.length || !risky(current);
   $('warning').textContent=[
     lines && t('Проверьте границы блока YAML. Строки '+lines+'.','Check YAML boundaries at line(s) '+lines+'.'),
+    fields && t('Граница значения неясна. Проверьте строки '+fields+'.','Unclear value boundary. Check line(s) '+fields+'.'),
     file.jsonWarning && t('Нарушена структура JSON. Проверьте текст.','Invalid or incomplete JSON. Review as text.')
   ].filter(Boolean).join(' ');
   draw($('original'),file,false);
