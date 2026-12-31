@@ -1,0 +1,55 @@
+{
+  "version": "1.3.0",
+  "source": "32f5d68d889bb2c30c8bc947b77e6d73b85d2bc474899bb1c06bdc59810637c5",
+  "dataset": "58ea38580d58d7ccd46b66bf128adc152250a4b991add21ab44649179f0d4457",
+  "rows": [
+    {
+      "rfc": 6350,
+      "format": "vCard",
+      "packets": 1,
+      "pass": true
+    },
+    {
+      "rfc": 5322,
+      "format": "mail",
+      "packets": 2,
+      "pass": true
+    },
+    {
+      "rfc": 6068,
+      "format": "mailto",
+      "packets": 1,
+      "pass": true
+    },
+    {
+      "rfc": 5545,
+      "format": "iCalendar",
+      "packets": 1,
+      "pass": true
+    },
+    {
+      "rfc": 7230,
+      "format": "HTTP",
+      "packets": 2,
+      "pass": true
+    },
+    {
+      "rfc": 5952,
+      "format": "IPv6",
+      "packets": 3,
+      "pass": true
+    },
+    {
+      "rfc": 4180,
+      "format": "CSV",
+      "packets": 1,
+      "pass": true
+    },
+    {
+      "rfc": 8259,
+      "format": "JSON fragment",
+      "packets": 1,
+      "pass": true
+    }
+  ]
+}

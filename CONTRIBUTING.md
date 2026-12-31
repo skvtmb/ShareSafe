@@ -42,3 +42,5 @@ Run `node study/experiment.js design` for the [SS-55–57 rehearsal](docs/releas
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.
+
+For [SS-58–59](docs/release-1.4.ru.md), freeze new external families, labels and the paired endpoint before evaluation. Keep related variants together. Run `node study/report.js --markdown` and review every regression before updating the snapshot. Keep variable browser timings with their environment separate from reproducible tables. Never include participant records or input logs in the report.

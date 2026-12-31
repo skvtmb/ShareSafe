@@ -8,6 +8,10 @@ ShareSafe helps you redact logs and configuration files before sharing them in a
 
 ![The 502 demo shows the original gateway log and the redacted copy side by side.](docs/demo.png)
 
+## Version 1.4.0
+
+Run `node study/report.js` for the [combined report](docs/comparison-1.4.ru.md) on diagnostic decisions, exports and paired redaction results. Both versions matched all 12 examples across eight RFC families. The redaction code is unchanged. The small curated set cannot establish performance on real logs. Phone and participant studies remain open.
+
 ## Version 1.3.0
 
 The [research kit](docs/release-1.3.ru.md) adds a balanced reading schedule, separate expert forms, Kendall’s tau-b with ties, and explicit scoring for justified “insufficient data” responses. Run `node study/experiment.js design` for the synthetic rehearsal. The app keeps its existing ranking and collects no responses. Physical phone checks, independent ratings and participant studies are pending.

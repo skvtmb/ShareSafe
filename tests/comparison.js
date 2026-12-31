@@ -1,0 +1,37 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {compare,score}=require('../study/paired');
+const {report,markdown,fraction}=require('../study/report');
+module.exports=async function comparison() {
+  const cases=[{rfc:1,format:'rare',pairs:[['a','a'],['b','b']]}];
+  const control=score(files=>[{clean:files[0].text}],cases);
+  const candidate=score(()=>[{clean:'a'}],cases);
+  const loss=compare(control,candidate);
+  assert.equal(loss.byFormat.rare.c,1);
+  assert.equal(loss.total.delta,-1);
+  assert.equal(loss.regressions[0].rfc,1);
+  assert.throws(()=>score(nullSafe,[...cases,...cases]),/repeated/);
+  function nullSafe(){return [{clean:''}];}
+  assert.throws(()=>compare(candidate,[]));
+  const rows=Array.from({length:30},(_,rfc)=>({rfc,format:'x',packets:1,pass:rfc>=4}));
+  const r=compare(rows,rows.map(o=>({...o,pass:o.rfc<4||o.rfc>=6}))).total;
+  assert.deepEqual([r.b,r.c,r.n,r.delta],[4,2,30,2/30]);
+  assert(r.conditional95[0]<0&&r.conditional95[1]>0);
+  assert.equal(compare([],[]).total.delta,null);
+  assert.equal(compare([],[]).total.conditional95,null);
+  assert.equal(fraction({k:0,n:0}),'нет наблюдений');
+  assert.equal(fraction({k:0,n:7}),'0/7');
+  const data=await report();
+  assert.equal(data.field.status,'not-run');
+  assert.equal(data.machine.SS58.total.both,8);
+  assert.equal(data.machine.SS58.rows.reduce((n,r)=>n+r.packets,0),12);
+  assert.equal(data.machine.SS58.byFormat.vCard.n,1);
+  assert.equal(data.versions.sources['redact.js'],data.machine.SS58.controlSource);
+  const text=JSON.stringify(data);
+  assert.doesNotMatch(text,/jqpublic|Q7AX|request_duration|"text"|"clean"|"manual"|"files"/);
+  assert.equal(markdown(data),fs.readFileSync(require.resolve('../docs/comparison-1.4.ru.md'),'utf8'));
+  assert.equal(markdown(data).includes('v'+data.versions.release),true);
+  assert(fs.readFileSync(require.resolve('../index.html'),'utf8').includes('ShareSafe '+data.versions.release));
+  console.log('PASS SS-58–59: paired families, regressions, missing data and reproducible tables');
+};

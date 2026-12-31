@@ -8,6 +8,12 @@ const {spawn}=require('node:child_process');
 const root=path.join(__dirname,'..');
 const bin=process.env.BROWSER_BIN || (process.platform==='darwin'?'/Applications/Firefox.app/Contents/MacOS/firefox':'google-chrome');
 const firefox=/firefox/i.test(bin);
+const environment=benchmarkEnvironment();
+function benchmarkEnvironment() {
+  if(!process.argv.includes('--dense')&&!process.argv.includes('--perf')) return;
+  const version=require('node:child_process').execFileSync(bin,['--version'],{encoding:'utf8',timeout:10000});
+  return {browserVersion:version.trim(),os:os.platform(),kernel:os.release(),arch:os.arch(),node:process.version};
+}
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'sharesafe-browser-'));
 const offline=process.argv.includes('--offline');
 const assets=['/style.css','/app.js','/redact.js','/zip.js','/ports.js','/ranking.js','/context.js','/tests/browser.js'];
@@ -53,9 +59,11 @@ function finish(ok,detail) {
       if(rows.length!==repetitions) throw Error('Missing benchmark run');
       return rows[0].map((_,i)=>rows.map(r=>r[i]).sort((a,b)=>a-b)[Math.floor(rows.length/2)]);
     }));
-    console.log(JSON.stringify({browser:firefox?'Firefox':'Chromium',offline,repetitions,raw,medians}));
+    console.log(JSON.stringify({browser:firefox?'Firefox':'Chromium',environment,offline,repetitions,raw,medians}));
     detail='';
   }
+  if(environment&&!dense&&ok) console.log(JSON.stringify({environment,offline,
+    milliseconds:Object.fromEntries([...new URLSearchParams(detail)].map(([key,v])=>[key,Number(v)]))}));
   console.log(ok?'PASS browser':'FAIL browser',detail);
   process.exitCode=ok?0:1;
   server.close();
