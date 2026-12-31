@@ -1,69 +1,65 @@
 # ShareSafe
 
-ShareSafe помогает подготовить логи и конфигурации для обсуждения ошибки в GitHub Issues или в чате с ИИ. Откройте файлы в браузере, сравните исходный текст с результатом и скачайте ZIP с обработанными копиями.
+[Try the demo](https://skvtmb.github.io/ShareSafe/) · [Русская версия](README.ru.md) · [Download releases](https://github.com/skvtmb/ShareSafe/releases)
 
-**Прототип. Перед отправкой прочитайте результат целиком.** Автопоиск может пропустить секреты и личные данные.
+ShareSafe helps you redact logs and configuration files before sharing them in a GitHub issue or an AI chat. It runs in your browser and uses the same replacement for a hostname across files, so you can still trace a request through a system.
 
-![Разбор ошибки 502 в ShareSafe. Слева подсвечены исходные адреса, справа видны их замены.](docs/demo.png)
+**Prototype. Review every file before sharing.** Pattern matching can miss credentials and personal information.
 
-## Запуск за минуту
+![The 502 demo shows the original gateway log and the redacted copy side by side.](docs/demo.png)
 
-1. Если проект пришёл в ZIP, распакуйте всю папку.
-2. Дважды щёлкните по [index.html](index.html). Оставьте рядом файлы JavaScript и CSS.
-3. Откроется демо с тремя вымышленными файлами. Приложение готово к работе.
+## Find the cause of the 502
 
-Установка, сервер, учётная запись и интернет не нужны.
+Open the [demo](https://skvtmb.github.io/ShareSafe/) and switch between the three fictional files. In `gateway.log`, the proxy gets a connection refusal from `host-02:8080`. In `nginx.conf`, the upstream port is `8080`. In `compose.yml`, the application listens on `8000`. The hostname has changed, but the port mismatch is still visible.
 
-## Попробуйте найти причину ошибки 502
+## Work offline
 
-Откройте вкладку `gateway.log`. Прокси пытается подключиться к `host-02:8080` и получает отказ. В `nginx.conf` для того же сервера указан порт `8080`, а в `compose.yml` приложение настроено на `8000`.
+Download and extract the [latest release](https://github.com/skvtmb/ShareSafe/releases/latest). Open `index.html` in a modern browser. Keep the JavaScript and CSS files next to it. No server, account or installation is required.
 
-Имена заменены одинаково во всех трёх файлах, поэтому расхождение портов по-прежнему видно. Это и есть причина ошибки в примере.
+## Redact your own files
 
-## Как обработать свои файлы
+The interface is in Russian.
 
-1. Перетащите файлы в окно или нажмите **Вставить текст**. Первый набор заменит демо. Следующие файлы добавятся к текущему набору. Для другой задачи сначала нажмите **Очистить всё**.
-2. Откройте каждую вкладку. Число рядом с именем показывает количество замен. Слева оранжевым выделены исходные значения, справа зелёным — то, что попадёт в копию.
-3. Если программа пропустила, например, фамилию, выделите её слева и нажмите **Скрыть выделенное**. Все точные совпадения во всех файлах заменятся на `[REDACTED]`. Регистр важен. Последнюю ручную замену можно отменить.
-4. Перечитайте правую колонку на каждой вкладке. Проверьте также адреса, пути, комментарии и многострочные значения.
-5. Нажмите **Копировать** для текущего текста или **Скачать ZIP** для всего набора. Если браузер блокирует буфер обмена, скопируйте текст справа вручную.
+1. Drop files onto the page, choose **Выбрать файлы** (select files), or use **Вставить текст** (paste text) and **Проверить** (check). Your first input replaces the demo. Further inputs join the same batch.
+2. Open each tab. The number beside the filename counts replacements. Orange highlights show matches in the original. Green highlights show their replacements in the copy.
+3. Select any missed text in the original and click **Скрыть выделенное** (hide selection). This replaces every exact, case-sensitive match across the batch. **Отменить ручную замену** undoes the last manual replacement.
+4. Review the output, including paths, comments and multiline values. Use **Копировать** to copy the current result or **Скачать ZIP** to download all results. If clipboard access fails, copy directly from the output pane.
+5. Choose **Очистить всё** (clear all) before starting a separate batch.
 
-Принимаются непустые текстовые файлы UTF-8. Лимит на весь набор — 20 файлов и 2 МБ. Для PDF, Word, изображений и архивов импорт пока не предусмотрен.
+Input must be nonempty UTF-8 text. The batch limit is 20 files and 2,000,000 bytes. PDF, Word documents, images and archives are unsupported.
 
-## Что меняется
+## What changes
 
-| Данные | Пример исходного текста | В обработанной копии |
-| --- | --- | --- |
-| Доменное имя | `api.example.org:8080` | `host-01:8080` |
-| IPv4 | `192.0.2.14` | `ip-01` |
-| Электронная почта | `admin@example.org` | `email-01` |
-| Значение поля пароля | `password: DEMO_ONLY` | `password: [REDACTED]` |
-| Выделенный вручную текст | `Отдел закупок` | `[REDACTED]` |
+| Input | Example output |
+| --- | --- |
+| `api.example.org:8080` | `host-01:8080` |
+| `192.0.2.14` | `ip-01` |
+| `admin@example.org` | `email-01` |
+| `password: DEMO_ONLY` | `password: [REDACTED]` |
+| Manually selected text | `[REDACTED]` |
 
-Приложение также ищет заголовки авторизации, некоторые форматы токенов, учётные данные в URL и блоки приватных ключей PEM. Номера замен действуют внутри текущего набора.
+Rules also look for authorization headers, some token formats, credentials in URLs and PEM private key blocks. Numbering starts over with each new batch.
 
-## Что остаётся на устройстве
+## Privacy and limits
 
-Обработка идёт в браузере. В коде нет сетевых запросов, аналитики и записи в хранилище браузера. Исходные файлы на диске не меняются. В `redacted.zip` попадают только обработанные тексты в порядке вкладок под именами `file-01.txt`, `file-02.txt` и так далее. Таблицы обратных замен в архиве нет.
+The hosted demo loads static files from GitHub Pages. The app processes input locally without uploading it, running analytics or writing to browser storage. For sensitive work, use a reviewed offline copy. Browser extensions, clipboard history and synced downloads can retain data even after you clear the batch.
 
-**Очистить всё** сбрасывает текущий набор. Скачанные архивы, исходники и содержимое системного буфера обмена сохраняются. Учитывайте права расширений браузера и синхронизацию папки загрузок.
+The original files stay unchanged. The uncompressed `redacted.zip` contains only the processed text in tab order as `file-01.txt`, `file-02.txt` and so on. It contains no reverse mapping.
 
-## Ограничения
+Names, phone numbers, IPv6 addresses, short hostnames and unusual or multiline secrets can survive. Context can still identify people or organizations. Rules can also misclassify filenames or hide the rest of a line. Use the results for discussion only. Never run them as configuration. For particularly sensitive incidents, create a fictional example instead.
 
-- Автоматический поиск основан на шаблонах. ФИО, телефоны, IPv6, короткие имена машин, нестандартные и многострочные секреты могут остаться в тексте.
-- Похожие на домены строки могут замениться по ошибке. Иногда скрывается весь остаток строки после поля с секретом. Готовые копии предназначены для обсуждения ошибки. Запускать их как конфигурацию не следует.
-- По оставшимся деталям иногда можно узнать человека или организацию. Для особо чувствительных случаев лучше составить вымышленный пример.
+## Development
 
-## Для разработчиков
+The UI lives in [index.html](index.html), [style.css](style.css) and [app.js](app.js). [redact.js](redact.js) matches and merges spans. [zip.js](zip.js) writes the archive.
 
-Интерфейс находится в `index.html`, `style.css` и `app.js`. Правила замены собраны в `redact.js`, сборка ZIP без сжатия — в `zip.js`.
-
-Для проверки правил и содержимого архива из корня проекта выполните команду при наличии Node.js и утилиты unzip.
+With Node.js 22 or later and `unzip` available, run:
 
 ```sh
 node tests/check.js
 ```
 
-Тест использует вымышленные данные. При успехе он выводит `PASS`. Для проверки интерфейса пройдите демо 502, затем вставьте текст, скройте фрагмент вручную и отмените замену.
+See [Contributing](CONTRIBUTING.md) for browser checks and [Security](SECURITY.md) for private reporting.
 
-ShareSafe — рабочее название проекта.
+## License
+
+[MIT](LICENSE) © 2026 skvtmb
