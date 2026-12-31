@@ -1,0 +1,30 @@
+const assert = require('node:assert/strict');
+const sanitize = require('../redact');
+const zipClean = require('../zip');
+const {execFileSync} = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const files = [
+  {name:'original.example.org',text:'proxy_pass http://app.example.org:8080;\nuser@example.org 192.0.2.1\nИван'},
+  {name:'second',text:'APP.EXAMPLE.ORG:8000 192.0.2.1\nAPI_KEY: demo-value\nИван\nпроверка'}
+];
+const data = sanitize(files,['Иван']);
+assert.equal(data[0].clean,'proxy_pass http://host-01:8080;\nemail-01 ip-01\n[REDACTED]');
+assert.equal(data[1].clean,'host-01:8000 ip-01\nAPI_KEY: [REDACTED]\n[REDACTED]\nпроверка');
+for (const text of ['Authorization: Bearer DEMO_TEST','{"password":"DEMO_TEST"}','https://user:DEMO_TEST@example.org','-----BEGIN PRIVATE KEY-----\nDEMO_TEST\n-----END PRIVATE KEY-----','export TOKEN=DEMO_TEST','password: "abc\\"DEMO_TEST"']) {
+  assert(!sanitize([{text}])[0].clean.includes('DEMO_TEST'),text);
+}
+assert.equal(sanitize([{text:'abcde'}],['abc','cde'])[0].clean,'[REDACTED]');
+async function checkZip() {
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'sharesafe-'));
+  const zip=path.join(temp,'test.zip');
+  try {
+    fs.writeFileSync(zip,Buffer.from(await zipClean(data).arrayBuffer()));
+    const unzip=(...args)=>execFileSync('unzip',args,{encoding:'utf8'});
+    assert.equal(unzip('-Z1',zip),'file-01.txt\nfile-02.txt\n');
+    for (const f of data) assert.equal(unzip('-p',zip,f.output),f.clean);
+    console.log('PASS: replacements, overlaps, archive names, CRC and UTF-8 content');
+  } finally {fs.unlinkSync(zip);fs.rmdirSync(temp);}
+}
+checkZip();

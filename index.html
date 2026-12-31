@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ShareSafe · Проверка файлов</title>
+<link rel="stylesheet" href="style.css">
+<header><div class="wrap bar">
+<strong><svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true"><path fill="#94efb4" d="M16 1 31 7v11q-2 12-15 17Q3 30 1 18V7Z"/><path stroke="#112c26" stroke-width="3" fill="none" d="m9 17 5 5 10-11"/></svg>ShareSafe</strong>
+<span>● &nbsp;Обработка на устройстве</span></div></header>
+<main class="wrap">
+<div class="bar title"><h1>Проверка файлов</h1><button id="reset">Очистить всё</button></div>
+<div class="drop" id="drop">
+<div><b>Перетащите логи и конфигурации сюда</b><small>Текст UTF-8 · до 20 файлов · до 2 МБ суммарно</small></div>
+<div class="actions"><button id="paste">Вставить текст</button><button class="primary" id="open">＋ Выбрать файлы</button></div>
+<input type="file" multiple hidden id="picker"></div>
+<dialog id="modal"><h2>Вставьте текст</h2><textarea id="input" placeholder="Лог или конфигурация" spellcheck="false" autocomplete="off"></textarea><div class="actions"><button id="cancel">Отмена</button><button class="primary" id="add">Проверить</button></div></dialog>
+<p id="status" role="status"></p>
+<div class="bar info"><div id="hint"></div><button id="demo">Открыть демо 502</button></div>
+<nav id="tabs" aria-label="Файлы"></nav>
+<section>
+<div class="pane"><div class="bar label">Оригинал <button id="hide" disabled>Скрыть выделенное</button></div><pre id="original"></pre></div>
+<div class="pane"><div class="bar label">После замены <button id="copy">Копировать</button></div><pre id="clean"></pre></div>
+</section>
+<div class="bar tools"><div id="stats"></div><button id="undo">Отменить ручную замену</button></div>
+<div class="bar foot"><div><b>Проверьте все файлы перед отправкой</b><small>Автопоиск может пропустить данные. В ZIP попадут только тексты после замен под именами file-01.txt, file-02.txt и т. д.</small></div><button class="primary" id="download">Скачать ZIP ↓</button></div>
+</main>
+<script src="redact.js"></script><script src="zip.js"></script><script src="app.js"></script>
+</html>

@@ -1,0 +1,36 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f5;color:#172e29;font:15px/1.5 system-ui,sans-serif}
+.wrap{width:min(94%,1350px);margin:auto}
+.bar,.drop,.actions,header strong,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar,.drop{justify-content:space-between}
+header{background:#102e28;color:white;padding:16px 0}
+header strong{font-size:23px;letter-spacing:-.8px}
+header span{font-size:13px;color:#a6efc1}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-1px;margin:0}
+.title{margin:28px 0 18px}
+button{color:#224a40;background:white;border:1px solid #ccd8d3;border-radius:8px;font:600 14px system-ui;padding:10px 16px;cursor:pointer}
+button:hover:not(:disabled){background:#e3f4ea}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#096646;color:white;border-color:#096646}
+.primary:hover:not(:disabled){background:#154937}
+.drop{padding:24px;border:1.5px dashed #85ac9d;border-radius:14px;background:#eef7f1}
+small{display:block;color:#54675f;margin-top:4px;font-size:13px}
+.info{margin:22px 0 12px;font-size:14px}
+#status{color:#934119;margin:8px 0}
+nav{gap:4px}
+nav button{max-width:100%;overflow-wrap:anywhere;border:0;background:none;color:#52675f;border-radius:9px 9px 0 0}
+nav button.active{background:#183c34;color:#fff}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #d5dfda;background:white;border-radius:0 12px 12px 12px;overflow:hidden}
+.pane+.pane{border-left:1px solid #d5dfda}
+.label{padding:12px 16px;font-weight:650;border-bottom:1px solid #e6ece9;background:#fafbfa}
+.label button,.tools button,.info button,#reset{padding:6px 10px;font-size:13px}
+pre,textarea{font:14px/1.85 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{margin:0;padding:20px;min-height:235px;max-height:52vh;overflow:auto;tab-size:2}
+mark{background:#ffe5cb;color:#843c12;border-radius:3px}
+#clean mark{background:#cdf5dc;color:#0a583e}
+.tools{margin:14px 0;color:#52675f;font-size:14px}
+.foot{border-top:1px solid #d5dfda;padding:20px 0 40px}
+dialog{border:none;border-radius:16px;width:min(92%,700px);padding:24px}
+dialog::backdrop{background:#102e2888}
+textarea{width:100%;height:35vh;margin-bottom:12px;padding:12px}
+@media(max-width:760px){section{grid-template-columns:1fr}.pane+.pane{border:0;border-top:1px solid #ccd8d3}pre{min-height:120px;font-size:12px}.drop{padding:15px}.actions{gap:6px}button{padding:9px;font-size:13px}header span{font-size:11px}}
