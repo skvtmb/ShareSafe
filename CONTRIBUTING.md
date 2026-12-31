@@ -25,6 +25,8 @@ Run `node study/experiment.js benchmark` for the deterministic synthetic compari
 
 Run `node study/experiment.js coverage` for the v0.7.0 controls. Keep the legacy top-three selector unchanged. Use `node tests/ui.js --perf` for five timed searches and jumps on a 2 MB synthetic input after warm-up. Compare on the same machine and browser. Treat these timings as descriptive.
 
+Keep context.js in both the offline archive and the Pages manifest. Run `node study/experiment.js metrics --json` to reproduce the labeled controls. Add request cases in study/context-cases.js and keep study data out of Pages. Check name rules on fictional samples only.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.

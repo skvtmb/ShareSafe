@@ -64,6 +64,9 @@ function paired(noise) {
   return {noise,wins:wins.join(','),losses:losses.join(','),ties};
 }
 function run() {
+  const metrics=require('./metrics');
+  console.table(metrics.decisions());
+  console.table([metrics.retrieval('v0.7',true),metrics.retrieval('v0.8',true)]);
   const modes=['legacy','grouped','roles'];
   console.table(['none','repeat','timed'].flatMap(n=>modes.map(m=>compare(m,n))));
   console.table(['none','repeat','timed'].map(paired));

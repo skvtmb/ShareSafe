@@ -45,7 +45,12 @@
       <div class="pane"><div class="row label"><b data-en="Redacted">После замены</b><button id="copy" class="link" data-icon="copy"><span data-en="Copy">Копировать</span></button></div><pre id="clean" tabindex="0"></pre></div>
     </div>
     <section id="diagnostic">
+      <div class="row privateRow">
+        <button id="names" data-en="Hide names and home folders">Скрыть имена и домашние папки</button>
+        <span id="namesState" role="status"></span>
+      </div>
       <label><input id="ports" type="checkbox" autocomplete="off"><b data-en="Do the proxy and application ports match?">Совпадают ли порты прокси и приложения?</b></label>
+      <p id="lossNotice" role="status" hidden></p>
       <div id="findings" aria-live="polite"></div>
       <details id="finder">
         <summary data-en="Find lines in redacted copies">Найти строки в копиях</summary>
@@ -64,6 +69,20 @@
               <option value="listen" data-en="Which port accepts connections?">Какой порт принимает соединения?</option>
             </select>
           </label>
+          <label id="authLabel" hidden><span data-en="Question">Вопрос</span>
+            <select id="authQuestion" autocomplete="off">
+              <option value="words" data-en="Search by term">Поиск по слову</option>
+              <option value="client" data-en="401 · Client scheme">401 · Схема клиента</option>
+              <option value="challenge" data-en="401 · Server challenge">401 · Схема сервера</option>
+            </select>
+          </label>
+          <label id="timeoutLabel" hidden><span data-en="Question">Вопрос</span>
+            <select id="timeQuestion" autocomplete="off">
+              <option value="words" data-en="Search by term">Поиск по слову</option>
+              <option value="duration" data-en="Did the request exceed its limit?">Запрос превысил лимит?</option>
+            </select>
+          </label>
+          <label id="requestLabel" hidden><span data-en="Request">Запрос</span><select id="requestIndex" autocomplete="off"></select></label>
           <label id="relatedLabel"><input id="related" type="checkbox" autocomplete="off"><span data-en="Include related terms">Искать связанные термины</span></label>
         </div>
         <p id="searchScope"></p>
@@ -89,6 +108,15 @@
     </div>
   </div>
 </main>
+<dialog id="nameDialog" aria-labelledby="nameTitle">
+  <h2 id="nameTitle" data-en="Names and home folders">Имена и домашние папки</h2>
+  <p data-en="Only for this batch. Replacing these settings also updates previously opened files.">Настройки действуют на весь текущий набор, включая уже открытые файлы.</p>
+  <label><input id="homes" type="checkbox" autocomplete="off"><span data-en="Hide usernames in macOS, Linux and Windows paths">Скрыть имена пользователей в путях macOS, Linux и Windows</span></label>
+  <label for="dictionary" data-en="Whole names, one per line. Case is ignored.">Имена целиком, по одному в строке. Регистр не учитывается.</label>
+  <textarea id="dictionary" maxlength="4000" spellcheck="false" autocorrect="off" autocomplete="off"></textarea>
+  <p id="personalTotal" role="status"></p><ul id="personalPreview"></ul>
+  <div class="actions"><button data-close data-en="Cancel">Отмена</button><button class="primary" id="saveNames" data-en="Apply to batch">Применить ко всем</button></div>
+</dialog>
 <dialog id="modal" aria-labelledby="pasteTitle">
   <h2 id="pasteTitle" data-en="Paste text">Вставьте текст</h2>
   <textarea id="input" autofocus spellcheck="false" autocomplete="off"></textarea>
@@ -115,5 +143,5 @@
   <p id="copyStatus" role="status"></p>
   <div class="actions"><button data-close data-en="Close">Закрыть</button><button class="primary" id="copyMarkdown" data-en="Copy Markdown">Копировать Markdown</button></div>
 </dialog>
-<script src="redact.js"></script><script src="zip.js"></script><script src="ports.js"></script><script src="ranking.js"></script><script src="app.js"></script>
+<script src="redact.js"></script><script src="zip.js"></script><script src="ports.js"></script><script src="ranking.js"></script><script src="context.js"></script><script src="app.js"></script>
 </body></html>

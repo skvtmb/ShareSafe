@@ -68,11 +68,32 @@ function scanAddresses(text,base,hits) {
   }
 }
 
+// Temporary, case-insensitive whole names. Prefer the longest boundary match.
+function personalHits(text,rule) {
+  const hits=[];
+  if(rule.paths) {
+    for(const m of text.matchAll(/(?:\/(?:Users|home)\/|[a-z]:\\+Users\\+)([^\\/\r\n"<>:]+?)(?=[\\/]|$)/gim)) {
+      const end=m.index+m[0].length;
+      hits.push({start:end-m[1].length,end,type:'person',reason:'home'});
+    }
+  }
+  const names=[...new Set(rule.names.map(s=>s.trim()).filter(Boolean))].sort((a,b)=>b.length-a.length);
+  if(names.length) {
+    const pattern=names.map(s=>s.replace(/[.*+?^\x24{}()|[\]\\]/g,'\\$&')).join('|');
+    const word='[\\p{L}\\p{M}\\p{N}_]';
+    const regex=new RegExp('(?<!'+word+')(?:'+pattern+')(?!'+word+')','giu');
+    for(const m of text.matchAll(regex))
+      hits.push({start:m.index,end:m.index+m[0].length,type:'person',reason:'dictionary'});
+  }
+  return hits;
+}
+
 // Each pass works on original offsets. Replacements never become input to another rule.
 function sanitize(files, manual = []) {
+  const profile=manual.findLast(r=>r.kind==='names');
   const groups = new Map(), reserved=new Set(), counters=new Map();
   for (const {text} of files) {
-    for (const [alias] of text.matchAll(/\b(?:host|ip|email)-\d+\b/gi)) reserved.add(alias.toLowerCase());
+    for (const [alias] of text.matchAll(/\b(?:host|ip|email|person)-\d+\b/gi)) reserved.add(alias.toLowerCase());
   }
   const rules = [
     ['secret', 'pem', /-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|$)/gi],
@@ -86,7 +107,7 @@ function sanitize(files, manual = []) {
     ['host', 'host', /\b(?:[a-z0-9][\w-]{0,62}\.){1,32}[a-z]{2,63}\b/gi]
   ];
   return files.map(({text, name, id}, index) => {
-    const hits = [], warnings = [], uncertainFields=[];
+    const hits = profile?personalHits(text,profile):[], warnings = [], uncertainFields=[];
     function scan(source,base) {
       scanAddresses(source,base,hits);
       for (const [type, reason, regex, capture] of rules) {
@@ -104,7 +125,7 @@ function sanitize(files, manual = []) {
           // Keep the entire field secret for ambiguous or multi-part values.
           if (reason==='field' && !json && /^(?:bearer|basic)[ \t]+[A-Za-z0-9._~+\/-]+=*[ \t]*$/i.test(value)) {
             const prefix=source.slice(source.lastIndexOf('\n',offset-1)+1,offset);
-            if (/^[ \t]*authorization[ \t]*:[ \t]*$/i.test(prefix)) continue;
+            if (/^[ \t]*(?:request_id=[\w.-]+[ \t]+)?authorization[ \t]*:[ \t]*$/i.test(prefix)) continue;
           }
           const start=base+offset;
           // A space can be part of a password. Never split bare values at " port=".
@@ -123,8 +144,16 @@ function sanitize(files, manual = []) {
     else {
       if (/[|>]/.test(text)) yamlBlocks(text,hits,warnings);
       scan(text,0);
+      // A challenge may contain quoted parameters with spaces, commas or semicolons.
+      for(const m of text.matchAll(/^[ \t]*(?:request_id=[\w.-]+[ \t]+)?(www-authenticate|request):[ \t]*([^\r\n]+)/gim)) {
+        const value=m[2], scheme=/^(Basic|Bearer|Digest|Negotiate)(?:[ \t]+|$)/i.exec(value);
+        if(m[1].toLowerCase()==='request' && !scheme) continue;
+        const end=m.index+m[0].length,start=end-value.length+(scheme?.[0].length||0);
+        if(start<end) hits.push({start,end,type:'secret',reason:'auth'});
+      }
     }
     for (const rule of manual) {
+      if (rule.kind==='names') continue;
       if (rule.id != null && rule.id !== id) continue;
       const value=typeof rule==='string'?rule:rule.value;
       if (!value) continue;

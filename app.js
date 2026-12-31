@@ -75,10 +75,12 @@ function describe(span) {
     host:[t('Домен','Host'),t('Похоже на доменное имя','Looks like a domain name')],
     ip:[t('IP-адрес','IP address'),t('Формат IPv4 или IPv6','IPv4 or IPv6 format')],
     email:[t('Почта','Email'),t('Адрес электронной почты','Email address pattern')],
+    person:[t('Псевдоним','Alias'),t('Временный список имён','Temporary name list')],
     manual:[t('Вручную','Manual'),t('Совпадает с выделенным текстом','Exact match for your selection')],
     secret:[t('Секрет','Secret'),t('Поле с секретом, ключ или данные для входа','Sensitive field, key or credentials')]
   };
   const details={
+    home:t('Имя в домашнем каталоге','Home folder username'),
     pem:t('Блок закрытого ключа PEM','PEM private key block'),
     query:t('Секретный параметр URL','Sensitive URL parameter'),
     field:t('Имя поля указывает на секрет','Sensitive field name'),
@@ -220,6 +222,9 @@ function render() {
   draw($('original'),file,false);
   draw($('clean'),file,true);
   focusMatch(match,false);
+  const profile=manual.findLast(r=>r.kind==='names');
+  $('namesState').textContent=profile && (profile.paths||profile.names.length)?
+    t('Псевдонимы в наборе','Aliased matches')+' · '+results.reduce((n,f)=>n+f.spans.filter(s=>s.type==='person').length,0):'';
   $('approve').checked=!!files.length && !pending(current);
   $('progress').max=files.length||1;
   $('progress').value=reviewed.size;
@@ -256,31 +261,51 @@ function suggest() {
   $('mappingLine').replaceChildren();
   $('mapping').hidden=true;
   $('searchScope').textContent='';
-  const question=term==='port'?$('question').value:'words';
+  const question=$(term==='port'?'question':term==='authorization'?'authQuestion':'timeQuestion').value;
+  $('authLabel').hidden=term!=='authorization';
+  $('timeoutLabel').hidden=term!=='timeout';
+  $('requestLabel').hidden=true;
   $('questionLabel').hidden=term!=='port';
   $('relatedLabel').hidden=question!=='words';
   if(!$('finder').open || !results.length) {searchCache=null;return;}
   const mode=question!=='words' || $('related').checked?'expanded':'exact';
-  const key=[singleScope?current:'all',term,mode,question].join('/');
+  const selection=Number($('requestIndex').value)||0;
+  const key=[singleScope?current:'all',term,mode,question,selection].join('/');
   if(searchCache?.key!==key) {
     const batch=singleScope?[results[current]]:results;
-    const plan=lineRanking.find(batch.map(r=>r.clean),term,mode,question);
-    const state=question==='words'?null:portEvidence.verdict(batch,question,plan);
+    const incident=term!=='port' && question!=='words';
+    const plan=incident?incidentEvidence(batch,question,selection):
+      lineRanking.find(batch.map(r=>r.clean),term,mode,question);
+    const state=incident?plan.state:question==='words'?null:portEvidence.verdict(batch,question,plan);
     searchCache={key,plan,state};
     $('mapping').open=false;
   }
   const {plan,state}=searchCache;
+  if(plan.count>1) {
+    $('requestLabel').hidden=false;
+    const select=$('requestIndex');
+    select.replaceChildren(new Option(t('Выберите запрос','Select request'),'0'));
+    for(let i=1;i<=plan.count;i++) select.add(new Option(String(i),String(i)));
+    select.value=String(selection);
+  }
   const scope=singleScope?t('Текущий файл. ','Current file. '):t('Весь набор. ','Entire batch. ');
   const reasons={
+    client:t('Заголовок клиента','Client header'),challenge:t('Ответ сервера','Server challenge'),
+    status:t('Статус HTTP','HTTP status'),duration:t('Длительность','Duration'),limit:t('Лимит','Limit'),
     upstream:t('Назначение в журнале','Log target'),proxy:t('Порт прокси','Proxy port'),
     application:t('Порт приложения','Application port'),listen:t('Входящий порт','Listening port'),
     hostname:t('Имя сервиса','Service hostname'),match:t('Совпадение','Match')
   };
+  const delta=plan.delta?t(plan.delta.replace('.',',')+' мс',plan.delta+' ms'):'';
   const outcomes={
+    scheme:t('Схема','Scheme')+' · '+(plan.scheme||''),
+    over:t('Лимит превышен на ','Over the limit by ')+delta,
+    under:t('До лимита осталось ','Under the limit by ')+delta,
+    equalTime:t('Длительность равна лимиту.','Duration equals the limit.'),
     visible:t('Входящий порт указан в listen.','See listen for the incoming port.'),
     hidden:t('Нужные сведения скрыты.','Required evidence is hidden.'),
     missing:t('В исходных данных не хватает сведений.','Source evidence is missing.'),
-    review:t('Проверьте формат и связь сервисов вручную.','Check format and service mapping manually.'),
+    review:term!=='port'?t('Проверьте формат и связь с запросом.','Check the format and request identity.'):t('Проверьте формат и связь сервисов вручную.','Check format and service mapping manually.'),
     equal:t('Порты совпадают. Проверьте имя сервиса.','Ports match. Check the service hostname.'),
     different:t('Порты различаются. Проверьте имя сервиса.','Ports differ. Check the service hostname.')
   };
@@ -317,10 +342,32 @@ function suggest() {
   }
 }
 $('finder').ontoggle=suggest;
-$('question').onchange=$('related').onchange=$('topic').onchange=suggest;
+$('requestIndex').onchange=$('related').onchange=suggest;
+$('question').onchange=$('authQuestion').onchange=$('timeQuestion').onchange=$('topic').onchange=()=>{
+  $('requestIndex').replaceChildren();
+  suggest();
+};
+// Flag manual interventions on diagnostic lines, even with the finder closed.
+function touchesEvidence(file) {
+  const pattern=/\b(?:authorization|www-authenticate|bearer|basic|401|request_duration|request_timeout|timeout|elapsed|port|upstream|proxy_pass|listen|hostname)\b/i;
+  let start=0,span=0;
+  for(const m of file.text.matchAll(/[^\r\n]+/g)) {
+    start=m.index;
+    while(span<file.spans.length && file.spans[span].end<=start) span++;
+    if(span===file.spans.length) return false;
+    for(let i=span;i<file.spans.length && file.spans[i].start<start+m[0].length;i++) {
+      if(['manual','person'].includes(file.spans[i].type) && pattern.test(m[0])) return true;
+    }
+  }
+  return false;
+}
 function showFacts(single=false) {
+  if(single!==singleScope) $('requestIndex').replaceChildren();
   singleScope=single;
   suggest();
+  const loss=(single?[results[current]]:results).some(r=>r?.touched);
+  $('lossNotice').hidden=!loss;
+  $('lossNotice').textContent=loss?t('Ручная замена затронула строку диагностики. Проверьте, достаточно ли сведений в копии.','A manual rule affected a diagnostic line. Check whether enough evidence remains.'):'';
   const panel=$('findings');
   panel.replaceChildren();
   $('exportFacts').textContent='';
@@ -379,10 +426,12 @@ $('approve').onchange=()=>{
 // Keep approvals tied to file identity and invalidate them when the output changes.
 function refresh() {
   searchCache=null;
+  $('requestIndex').replaceChildren();
   const prior=new Map(results.map(r=>[r.id,r.clean]));
   results=sanitize(files,manual);
   results.forEach((r,i)=>{
     r.id=files[i].id;
+    r.touched=manual.length>0 && touchesEvidence(r);
     if (prior.get(r.id)!==r.clean) reviewed.delete(r.id);
   });
   match=0;
@@ -398,7 +447,8 @@ function replaceAll(list,isDemo=false) {
   $('finder').open=false;
   $('related').checked=false;
   $('topic').value='port';
-  $('question').value='words';
+  $('question').value=$('authQuestion').value=$('timeQuestion').value='words';
+  clearNameForm();
   $('mapping').open=false;
   manual=[];
   redo=[];
@@ -479,6 +529,51 @@ $('add').onclick=()=>{
 $('reset').onclick=()=>replaceAll([]);
 $('demo').onclick=()=>{if(!files.length || confirm(t('Заменить текущие файлы примером?','Replace the current files with the demo?'))) replaceAll(demo,true);};
 
+function nameSettings() {
+  return {kind:'names',paths:$('homes').checked,names:$('dictionary').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)};
+}
+function clearNameForm() {
+  $('dictionary').value='';
+  $('homes').checked=false;
+  $('personalPreview').replaceChildren();
+  $('personalTotal').textContent='';
+}
+function previewNames() {
+  const settings=nameSettings();
+  const preview=$('personalPreview');
+  preview.replaceChildren();
+  const invalid=settings.names.length>100;
+  $('saveNames').disabled=invalid;
+  if(invalid) {
+    $('personalTotal').textContent=t('Можно указать до 100 имён.','Enter up to 100 names.');
+    return;
+  }
+  let total=0;
+  for(const f of sanitize(files,[...manual,settings])) {
+    const count=f.spans.filter(s=>s.type==='person').length;
+    const item=document.createElement('li');
+    item.textContent=f.output+' · '+count;
+    preview.append(item);
+    total+=count;
+  }
+  $('personalTotal').textContent=t('Будет заменено','Matches to replace')+' · '+total;
+}
+$('names').onclick=()=>{
+  const prior=manual.findLast(r=>r.kind==='names');
+  $('dictionary').value=prior?.names.join('\n')||'';
+  $('homes').checked=!!prior?.paths;
+  previewNames();
+  $('nameDialog').showModal();
+};
+$('homes').onchange=$('dictionary').oninput=previewNames;
+$('nameDialog').onclose=clearNameForm;
+$('saveNames').onclick=()=>{
+  manual.push(nameSettings());
+  redo=[];
+  $('nameDialog').close();
+  clearNameForm();
+  refresh();
+};
 document.onselectionchange=()=>{
   const s=getSelection();
   selection=s.rangeCount && $('original').contains(s.getRangeAt(0).commonAncestorContainer)?s.toString():'';
@@ -531,7 +626,11 @@ function requestExport(action,single=false) {
     (blocked?t('Проверьте вкладки со знаком ⚠ и отметьте их как проверенные.','Review the tabs marked ⚠ and check the review box.')
       :t('Автопоиск может пропустить личные данные.','Automatic detection can miss private data.'));
   $('proceed').hidden=blocked;
-  if (!blocked && $('ports').checked) $('exportFacts').textContent=$('findings').firstChild.textContent;
+  if(!blocked) $('exportFacts').textContent=[
+    $('lossNotice').textContent,
+    $('findings').firstChild?.textContent,
+    $('finder').open && searchCache?.state && $('searchScope').textContent
+  ].filter(Boolean).join(' ');
   $('gate').showModal();
 }
 $('inspect').onclick=()=>{

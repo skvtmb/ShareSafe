@@ -10,7 +10,7 @@ const bin=process.env.BROWSER_BIN || (process.platform==='darwin'?'/Applications
 const firefox=/firefox/i.test(bin);
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'sharesafe-browser-'));
 const offline=process.argv.includes('--offline');
-const assets=['/style.css','/app.js','/redact.js','/zip.js','/ports.js','/ranking.js','/tests/browser.js'];
+const assets=['/style.css','/app.js','/redact.js','/zip.js','/ports.js','/ranking.js','/context.js','/tests/browser.js'];
 const baseline=require('./fixtures/incidents')[0].files.map(({name,text})=>({name,text}));
 const browserCode=fs.readFileSync(path.join(root,process.argv.includes('--perf')?'tests/perf.js':'tests/browser.js'),'utf8');
 let script;

@@ -156,3 +156,10 @@ textarea{resize:vertical;display:block;width:100%;height:38vh;margin-top:16px;ba
   #suggestions button{width:100%;justify-content:flex-start}
   #finder select{font-size:16px;min-height:44px}
 }
+.privateRow{margin-bottom:6px;gap:8px}
+#namesState{font-size:13px;color:var(--dim)}
+#dictionary{height:16vh;min-height:88px;margin:6px 0 12px}
+#personalPreview{padding-left:22px;max-height:18vh}
+#nameDialog label{margin:12px 0 4px}
+#homes{flex:none}
+#lossNotice{color:var(--amber);background:var(--peach);border-radius:8px;padding:8px 12px}

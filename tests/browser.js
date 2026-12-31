@@ -91,6 +91,7 @@
     getSelection().removeAllRanges();getSelection().addRange(range);
     document.onselectionchange();click('hide');click('apply');
     check($('findings').textContent.includes(t('скрыто','hidden')),'port hidden');
+    check(!$('lossNotice').hidden,'manual loss warning');
     check($('searchScope').textContent.includes(t('скрыты','hidden')),'hidden role');
     question('words');
     click('copy');
@@ -134,6 +135,44 @@
     check(!$('suggestions').children.length,'exact timeout');
     click('related');
     check($('suggestions').children.length===1 && !$('diagnostic').outerHTML.includes('FIXTURE_VALUE'),'related timeout');
+    click('reset');click('before');
+    paste('Authorization: Bearer DEMO_TEST\nWWW-Authenticate: Basic realm="TEST SAMPLE"\nstatus=401\nuser: Sample Person\nat /Users/Sample/project/main.go:42');
+    paste('at C:\\Users\\Sample\\project\\main.go:42');
+    click('names');
+    $('dictionary').value='Sample Person';$('dictionary').oninput();click('homes');
+    check($('personalPreview').children.length===2 && $('personalTotal').textContent.endsWith('3') &&
+      results[0].clean.includes('Sample Person'),'name preview before apply');
+    click('saveNames');
+    check(results[0].clean.includes('person-02/project/main.go:42') &&
+      results[1].clean.includes('person-02\\project\\main.go:42'),'shared folder aliases');
+    click('undo');check(results[0].clean.includes('Sample Person'),'undo names');click('redo');
+    goTo(0);
+    $('finder').open=true;
+    const choose=(id,value)=>{$(id).value=value;$(id).onchange();};
+    choose('topic','authorization');choose('authQuestion','client');
+    check($('searchScope').textContent.includes('Bearer'),'client role');
+    choose('authQuestion','challenge');
+    check($('searchScope').textContent.includes('Basic'),'challenge role');
+    const leaks=/DEMO_TEST|TEST SAMPLE|Sample Person|Users[\\/]Sample/;
+    click('approve');click('copy');await Promise.resolve();
+    check(!leaks.test(clipboard) && clipboard.includes('person-02'),'safe combined copy');
+    goTo(1);click('approve');click('markdown');click('copyMarkdown');await Promise.resolve();
+    check(!leaks.test(clipboard) && clipboard.includes('main.go:42'),'safe combined markdown');
+    $('preview').close();click('download');
+    check(!leaks.test(await zip.text()),'safe combined zip');
+    click('reset');clipboard='';
+    paste('Sample Person\nrequest_id=a request_duration=1.35s\nrequest_id=a request_timeout=1s\nrequest_id=b request_duration=1000ms\nrequest_id=b request_timeout=1s');
+    check(results[0].clean.includes('Sample Person') && !$('dictionary').value && !$('homes').checked,'cleared dictionary');
+    $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');
+    check(!$('requestLabel').hidden && !$('suggestions').children.length,'choose the request');
+    choose('requestIndex','1');
+    check($('searchScope').textContent.includes('350') && $('suggestions').children.length===2,'time difference');
+    choose('requestIndex','2');
+    check($('searchScope').textContent.includes(t('равна','equals')),'equal time');
+    for(let i=0;i<2;i++) {
+      click('lang');click('theme');
+      check(document.documentElement.scrollWidth<=innerWidth,'question layout');
+    }
     click('reset');click('before');
     paste('Example Team at admin@example.org');
     paste('Example Team\n```\npassword: DEMO_ONLY');

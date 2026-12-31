@@ -108,9 +108,11 @@ function read(file) {
   try {return JSON.parse(fs.readFileSync(file,'utf8'));}
   catch {throw Error('Cannot read JSON');}
 }
+module.exports={template,simulate,fit,hints,benchmark,prepare,report};
 if(require.main===module) {
   const [action,file,count,input]=process.argv.slice(2);
   if(action==='coverage') require('./coverage').run();
+  else if(action==='metrics') require('./metrics').run(file==='--json').catch(()=>{console.error('Metrics check failed');process.exitCode=1;});
   else if(action==='template') fs.writeFileSync(file,JSON.stringify(template(),null,2),{flag:'wx'});
   else if(action==='benchmark') {
     console.log(file?'Provided training ratings':'Simulated training ratings');
@@ -118,6 +120,5 @@ if(require.main===module) {
   } else if(action==='prepare') prepare(file,Number(count),input==='--simulate'?simulate():read(input));
   else if(action==='report') console.table(report(read(file)));
   else if(action==='keys') console.table(heldOut.map(c=>({family:c.family,answer:c.answer,lines:c.targets.join(', ')})));
-  else throw Error('Use coverage, template, benchmark, prepare, keys or report');
+  else throw Error('Use metrics, coverage, template, benchmark, prepare, keys or report');
 }
-module.exports={template,simulate,fit,hints,benchmark,prepare,report};

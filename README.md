@@ -24,6 +24,12 @@ In v0.7.0, choose the port comparison question to prioritize upstream, proxy_pas
 
 The main list contains at most three pointers. It can miss evidence or include unrelated lines. The feature never changes redactions or adds hints to exports. Feedback-based ranking is limited to the separate [research kit](study/ranking.ru.md).
 
+## Request diagnostics and temporary names
+
+Choose Authorization to inspect the client or server scheme for a 401. Choose Timeout to compare separate request_duration and request_timeout lines in ms or s. For multiple exchanges, prefix each related line with the same unique `request_id=a ` and select the request by number. Check IDs before sharing. Use one exchange per file if IDs are missing. Ambiguous cases require manual review.
+
+Use **Hide names and home folders** for a temporary list of up to 100 whole names, one per line. Longer matches take precedence. Matching ignores case, so case variants share an alias. Optionally replace usernames under /Users/, /home/ and Windows Users. Preview counts by file, apply, undo or clear the batch. Check the resulting paths manually.
+
 ## Work offline
 
 Download and extract the [latest release](https://github.com/skvtmb/ShareSafe/releases/latest). Open `index.html` in a modern browser. Keep the JavaScript and CSS files next to it. No server, account or installation is required.
@@ -81,7 +87,7 @@ With Node.js 22 or later and `unzip` available, run:
 node tests/check.js
 ```
 
-Version 0.7.0 checks 23 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. Authorization and timeout searches help locate lines. They do not diagnose incidents. The [study kit](study/README.md) is ready for a future participant study. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
+Version 0.8.0 checks 23 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. Another 30 fixtures check HTTP and timing evidence. Run `node study/experiment.js metrics --json` for the [measurement report](study/metrics.ru.md). The [study kit](study/README.md) is ready for a future participant study. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
 
 Run `node study/experiment.js coverage` to compare repeated messages and role selection. [Results](study/coverage.ru.md) and [research backlog](docs/research-backlog.ru.md) are in Russian.
 
