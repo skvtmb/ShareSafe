@@ -15,10 +15,10 @@ function template() {
 function simulate() {
   return template().map(row=>({...row,feedback:training.find(c=>c.family===row.family).targets.includes(row.line)?1:-1}));
 }
-function fit(rows) {
+function fit(rows,source=training) {
   const sums=new Map(),seen=new Set();
   for(const {family,line,feedback} of rows) {
-    const c=training.find(x=>x.family===family);
+    const c=source.find(x=>x.family===family);
     const key=family+':'+line;
     if(!c || !Number.isInteger(line) || line<1 || line>c.text.split('\n').length ||
        seen.has(key) || ![null,-1,0,1].includes(feedback)) throw Error('Invalid or non-training rating');
@@ -82,9 +82,16 @@ function prepare(dir,count,ratings) {
     }
   }
   fs.writeFileSync(path.join(dir,'ratings.json'),JSON.stringify(ratings.map(({family,line,feedback})=>({family,line,feedback})),null,2));
+  fs.writeFileSync(path.join(dir,'assignment.json'),JSON.stringify(rows.map(assignment),null,2));
   fs.writeFileSync(path.join(dir,'sessions.json'),JSON.stringify(rows,null,2));
 }
-function report(rows) {
+function assignment({code,task,family,mode}) {return {code,task,family,mode};}
+function report(rows,schedule) {
+  if(schedule) {
+    const codes=new Set(rows.map(r=>r.code));
+    if(!require('node:util').isDeepStrictEqual(rows.map(assignment),schedule.filter(r=>codes.has(r.code))))
+      throw Error('Changed schedule');
+  }
   const seen=new Set(),tasks=new Set(),groups=new Map(arms.map(m=>[m,[]]));
   for(const {code,task,family,mode,consent,correct,evidence,seconds} of rows) {
     if(!/^R\d{3}$/.test(code)||!Number.isInteger(task)||task<1||task>heldOut.length||
@@ -111,14 +118,21 @@ function read(file) {
 module.exports={template,simulate,fit,hints,benchmark,prepare,report};
 if(require.main===module) {
   const [action,file,count,input]=process.argv.slice(2);
-  if(action==='coverage') require('./coverage').run();
+  const trial=require('./trial'),feedback=require('./feedback');
+  const print=data=>console.log(JSON.stringify(data,null,2));
+  if(action==='context-template') fs.writeFileSync(file,JSON.stringify(feedback.template(),null,2),{flag:'wx'});
+  else if(action==='context-study') print({...feedback.run(file==='--simulate'?feedback.template(true):read(file),file==='--simulate'),sources:trial.version()});
+  else if(action==='trial') trial.prepare(file,trial.plan(read(count),input==='--simulate'?null:read(input),input==='--simulate'));
+  else if(action==='rebuild') trial.prepare(count,read(file));
+  else if(action==='outcomes') print(trial.outcomes(read(file),read(count)));
+  else if(action==='coverage') require('./coverage').run();
   else if(action==='metrics') require('./metrics').run(file==='--json').catch(()=>{console.error('Metrics check failed');process.exitCode=1;});
   else if(action==='template') fs.writeFileSync(file,JSON.stringify(template(),null,2),{flag:'wx'});
   else if(action==='benchmark') {
     console.log(file?'Provided training ratings':'Simulated training ratings');
     console.table(benchmark(fit(file?read(file):simulate())));
   } else if(action==='prepare') prepare(file,Number(count),input==='--simulate'?simulate():read(input));
-  else if(action==='report') console.table(report(read(file)));
+  else if(action==='report') console.table(report(read(file),read(path.join(path.dirname(file),'assignment.json'))));
   else if(action==='keys') console.table(heldOut.map(c=>({family:c.family,answer:c.answer,lines:c.targets.join(', ')})));
-  else throw Error('Use metrics, coverage, template, benchmark, prepare, keys or report');
+  else throw Error('See study/README.md for commands');
 }

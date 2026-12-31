@@ -27,6 +27,8 @@ Run `node study/experiment.js coverage` for the v0.7.0 controls. Keep the legacy
 
 Keep context.js in both the offline archive and the Pages manifest. Run `node study/experiment.js metrics --json` to reproduce the labeled controls. Add request cases in study/context-cases.js and keep study data out of Pages. Check name rules on fictional samples only.
 
+Run `node study/experiment.js context-study --simulate` for SS-42. Keep training, regression and reader families separate. The [SS-43 protocol](study/protocol.ru.md) describes replay and withdrawal. Test fixtures must be synthetic. Never include a facilitator directory or filled ratings in a release.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.

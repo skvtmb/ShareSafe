@@ -87,6 +87,8 @@ With Node.js 22 or later and `unzip` available, run:
 node tests/check.js
 ```
 
+Version 0.9.0 adds a [six-arm reading study](study/protocol.ru.md) with reproducible assignments, separate answer keys and validated outcomes. Run `node study/experiment.js context-study --simulate` for the synthetic feedback comparison. The website keeps its existing ranking. Physical phone and participant studies are pending.
+
 Version 0.8.0 checks 23 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. Another 30 fixtures check HTTP and timing evidence. Run `node study/experiment.js metrics --json` for the [measurement report](study/metrics.ru.md). The [study kit](study/README.md) is ready for a future participant study. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
 
 Run `node study/experiment.js coverage` to compare repeated messages and role selection. [Results](study/coverage.ru.md) and [research backlog](docs/research-backlog.ru.md) are in Russian.

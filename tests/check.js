@@ -98,3 +98,4 @@ require('./ranking');
 
 require('./privacy');
 require('./context');
+require('./trial');
