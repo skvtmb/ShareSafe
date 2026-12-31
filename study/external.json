@@ -1,0 +1,20 @@
+[
+  {"rfc":6350,"format":"vCard","pairs":[
+    ["EMAIL;TYPE=work:jqpublic@xyz.example.com","EMAIL;TYPE=work:email-01"]]},
+  {"rfc":5322,"format":"mail","pairs":[
+    ["From: John Doe <jdoe@machine.example>","From: John Doe <email-01>"],
+    ["To: John Doe <jdoe@machine.example>","To: John Doe <email-01>"]]},
+  {"rfc":6068,"format":"mailto","pairs":[
+    ["<mailto:chris@example.com>","<mailto:email-01>"]]},
+  {"rfc":5545,"format":"iCalendar","pairs":[
+    ["ORGANIZER;CN=John Smith:mailto:jsmith@example.com","ORGANIZER;CN=John Smith:mailto:email-01"]]},
+  {"rfc":7230,"format":"HTTP","pairs":[
+    ["Host: www.example.org","Host: host-01"],
+    ["Host: www.example.org:8001","Host: host-01:8001"]]},
+  {"rfc":5952,"format":"IPv6","pairs":[
+    ["2001:db8:0:0:0::1","ip-01"],
+    ["2001:db8:0:0::1","ip-01"],
+    ["2001:db8:0::1","ip-01"]]},
+  {"rfc":4180,"format":"CSV","pairs":[["aaa,bbb,ccc\r\n","aaa,bbb,ccc\r\n"]]},
+  {"rfc":8259,"format":"JSON fragment","pairs":[["\"Width\":  800,","\"Width\":  800,"]]}
+]
