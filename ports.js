@@ -67,4 +67,34 @@ function portEvidence(files) {
     states.find(s=>s==='missing') || (+app.port===+proxy.port?'equal':'different');
   return {identity,upstream,application,result};
 }
+
+// A role is a locator, never proof that two files describe the same service.
+portEvidence.role=function role(line) {
+  const valid=value=>+value>=1 && +value<=65535;
+  const route=/^(upstream:|proxy_pass)\s+(?:https?:\/\/)?[\w.-]+:(\d{1,5});?$/i.exec(line);
+  if(route && valid(route[2])) return route[1].toLowerCase()==='proxy_pass'?'proxy':'upstream';
+  const port=/^PORT\s*[:=]\s*(\d{1,5})$/.exec(line);
+  if(port && valid(port[1])) return 'application';
+  if(/^hostname:\s+[\w.-]+$/.test(line)) return 'hostname';
+  if(valid(/^listen\s+(?:[\w.-]+:)?(\d{1,5})(?:\s+ssl)?;?$/.exec(line)?.[1])) return 'listen';
+  return null;
+};
+
+portEvidence.listener=function listener(files) {
+  const rows=text=>text.split(/\r\n?|\n/).map(s=>s.trim()).filter(s=>/^listen\b/.test(s));
+  const sources=files.filter(f=>rows(f.text).length);
+  if(!sources.length) return 'missing';
+  const source=sources[0],fields=rows(source.text);
+  if(sources.length!==1 || new Set(fields).size!==1 || !portEvidence.role(fields[0]) ||
+    (source.text.match(/^[ \t]*server[ \t]*\{/gm)||[]).length>1) return 'review';
+  return rows(source.clean).some(line=>portEvidence.role(line)==='listen')?'visible':'hidden';
+};
+
+// A pointer can locate a line without establishing that its service is unique.
+portEvidence.verdict=function verdict(files,question,plan) {
+  if(plan.ambiguous) return 'review';
+  const state=question==='listen'?portEvidence.listener(files):portEvidence(files).result;
+  if(['equal','different'].includes(state) && (!plan.extra || plan.missing.length)) return 'review';
+  return state;
+};
 if(typeof module!=='undefined') module.exports=portEvidence;

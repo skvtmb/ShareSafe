@@ -143,3 +143,16 @@ textarea{resize:vertical;display:block;width:100%;height:38vh;margin-top:16px;ba
 #suggestions{gap:8px;margin-top:8px}
 #suggestions button{font-size:13px;border-color:var(--border);color:var(--accent)}
 #clean::selection,#clean mark::selection{background:var(--accent);color:var(--surface)}
+#finder .filters label{max-width:100%;flex-wrap:wrap}
+#finder select{min-width:0;max-width:100%;text-overflow:ellipsis}
+#finder #questionLabel{flex:1 1 350px}
+#question{flex:1 1 250px}
+#suggestions button,#mappingLine button{white-space:normal;text-align:left;overflow-wrap:anywhere}
+#suggestions button:hover,#mappingLine button:hover{background:var(--tint)}
+#mapping{margin-top:5px}
+@media(max-width:700px){
+  #questionLabel{gap:4px}
+  #question{flex-basis:100%}
+  #suggestions button{width:100%;justify-content:flex-start}
+  #finder select{font-size:16px;min-height:44px}
+}

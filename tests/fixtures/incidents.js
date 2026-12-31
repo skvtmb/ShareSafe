@@ -19,7 +19,7 @@ function gateway(id,hide='',missing=false,other=false) {
       '14:02:06  GET /orders  →  502 Bad Gateway\n\nclient: 192.0.2.14\nserver: shop.example.org\nupstream: http://orders.example.org:8080\nerror: connection refused\n\ncontact: admin@example.org',
       [['client','192.0.2.14','ip-01'],['server',external,'host-01'],['target',target,'host-02'],
        ['contact',email,'email-01'],...manual('8080'),...manual('connection refused')]),
-    file('nginx.conf','nginx','server {\n  server_name shop.example.org;\n  location /orders {\n    proxy_pass http://orders.example.org:8080;\n  }\n}',
+    file('nginx.conf','nginx','server {\n  listen 443;\n  server_name shop.example.org;\n  location /orders {\n    proxy_pass http://orders.example.org:8080;\n  }\n}',
       [['server',external,'host-01'],['target',target,'host-02'],...manual('8080')]),
     file('compose.yml','yaml','services:\n  orders:\n    hostname: '+service+'\n    image: orders:latest\n    environment:\n'+
       (missing?'      RETRIES: 8000\n':'      PORT: '+port+'\n')+'      API_KEY: DEMO_ONLY\n      CONTACT: admin@example.org',

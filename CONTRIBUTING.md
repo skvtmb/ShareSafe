@@ -23,6 +23,8 @@ Run `node tests/ui.js --offline --mobile` to open a temporary local HTML copy. O
 
 Run `node study/experiment.js benchmark` for the deterministic synthetic comparison. The [protocol](study/ranking.ru.md) covers training ratings and a separate recipient study. Keep study/corpus.js and study/experiment.js out of the website. Only pass redacted copies to lineRanking.top in the app.
 
+Run `node study/experiment.js coverage` for the v0.7.0 controls. Keep the legacy top-three selector unchanged. Use `node tests/ui.js --perf` for five timed searches and jumps on a 2 MB synthetic input after warm-up. Compare on the same machine and browser. Treat these timings as descriptive.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.

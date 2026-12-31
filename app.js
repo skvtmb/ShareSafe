@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const demo = [
   {name:'gateway.log',text:'14:02:06  GET /orders  →  502 Bad Gateway\n\nclient: 192.0.2.14\nserver: shop.example.org\nupstream: http://orders.example.org:8080\nerror: connection refused\n\ncontact: admin@example.org'},
-  {name:'nginx.conf',text:'server {\n  server_name shop.example.org;\n  location /orders {\n    proxy_pass http://orders.example.org:8080;\n  }\n}'},
+  {name:'nginx.conf',text:'server {\n  listen 443;\n  server_name shop.example.org;\n  location /orders {\n    proxy_pass http://orders.example.org:8080;\n  }\n}'},
   {name:'compose.yml',text:'services:\n  orders:\n    hostname: orders.example.org\n    image: orders:latest\n    environment:\n      PORT: 8000\n      API_KEY: DEMO_ONLY\n      CONTACT: admin@example.org'}
 ];
 const paths={
@@ -229,7 +229,7 @@ function render() {
 }
 // Offsets are measured in the redacted copy, including replacement marks.
 function openLine(hit) {
-  goTo(hit.file);
+  if(current!==hit.file) goTo(hit.file);
   view(true);
   const pane=$('clean'),range=document.createRange();
   const walker=document.createTreeWalker(pane,NodeFilter.SHOW_TEXT);
@@ -249,26 +249,65 @@ function openLine(hit) {
   pane.scrollTop+=range.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight/3;
   pane.scrollLeft=0;
 }
-let singleScope=false;
+let singleScope=false,searchCache=null;
 function suggest() {
-  const panel=$('suggestions');
+  const panel=$('suggestions'),term=$('topic').value;
   panel.replaceChildren();
+  $('mappingLine').replaceChildren();
+  $('mapping').hidden=true;
   $('searchScope').textContent='';
-  if(!$('finder').open || !results.length) return;
-  const copies=singleScope?[results[current].clean]:results.map(r=>r.clean);
-  const hits=lineRanking.top(copies,$('topic').value,$('related').checked?'expanded':'exact');
+  const question=term==='port'?$('question').value:'words';
+  $('questionLabel').hidden=term!=='port';
+  $('relatedLabel').hidden=question!=='words';
+  if(!$('finder').open || !results.length) {searchCache=null;return;}
+  const mode=question!=='words' || $('related').checked?'expanded':'exact';
+  const key=[singleScope?current:'all',term,mode,question].join('/');
+  if(searchCache?.key!==key) {
+    const batch=singleScope?[results[current]]:results;
+    const plan=lineRanking.find(batch.map(r=>r.clean),term,mode,question);
+    const state=question==='words'?null:portEvidence.verdict(batch,question,plan);
+    searchCache={key,plan,state};
+    $('mapping').open=false;
+  }
+  const {plan,state}=searchCache;
   const scope=singleScope?t('Текущий файл. ','Current file. '):t('Весь набор. ','Entire batch. ');
-  const term=$('topic').value;
-  const criteria=$('related').checked?t(' и связанные термины. ',' and related terms. '):'. ';
-  $('searchScope').textContent=scope+term+criteria+(hits.length?
+  const reasons={
+    upstream:t('Назначение в журнале','Log target'),proxy:t('Порт прокси','Proxy port'),
+    application:t('Порт приложения','Application port'),listen:t('Входящий порт','Listening port'),
+    hostname:t('Имя сервиса','Service hostname'),match:t('Совпадение','Match')
+  };
+  const outcomes={
+    visible:t('Входящий порт указан в listen.','See listen for the incoming port.'),
+    hidden:t('Нужные сведения скрыты.','Required evidence is hidden.'),
+    missing:t('В исходных данных не хватает сведений.','Source evidence is missing.'),
+    review:t('Проверьте формат и связь сервисов вручную.','Check format and service mapping manually.'),
+    equal:t('Порты совпадают. Проверьте имя сервиса.','Ports match. Check the service hostname.'),
+    different:t('Порты различаются. Проверьте имя сервиса.','Ports differ. Check the service hostname.')
+  };
+  const criteria=mode==='expanded'?t(' и связанные термины. ',' and related terms. '):'. ';
+  const gaps=plan.missing.map(role=>reasons[role]);
+  const missing=gaps.length?' '+t('Нет в копии','Missing in copy')+' · '+gaps.join(', '):'';
+  $('searchScope').textContent=scope+(state?outcomes[state]+missing:term+criteria+(plan.hits.length?
     t('До трёх строк для просмотра. Проверьте контекст.','Up to three lines to review. Check the context.'):
-    t('Совпадений нет.','No matches.'));
-  for(const hit of hits) {
+    t('Совпадений нет.','No matches.')));
+  function pointer(hit) {
     const button=document.createElement('button');
     const file=singleScope?current:hit.file;
-    button.textContent=t('Файл ','File ')+(file+1)+t(' · строка ',' · line ')+hit.line;
-    button.onclick=()=>openLine({...hit,file});
-    panel.append(button);
+    const n=hit.positions.length;
+    const pos=hit.positions[hit.next||0];
+    const repeat=n>1?t(' · Повторы ',' · Repeats ')+((hit.next||0)+1)+'/'+n:'';
+    button.textContent=reasons[hit.role]+t(' · Файл ',' · File ')+(file+1)+t(' · строка ',' · line ')+pos.line+repeat;
+    button.onclick=()=>{
+      hit.next=((hit.next||0)+1)%n;
+      openLine({...pos,file});
+      if(button.isConnected && n>1) suggest();
+    };
+    return button;
+  }
+  for(const hit of plan.hits) panel.append(pointer(hit));
+  if(plan.extra) {
+    $('mapping').hidden=false;
+    $('mappingLine').append(pointer(plan.extra));
   }
   if(singleScope && results.length>1) {
     const all=document.createElement('button');
@@ -278,7 +317,7 @@ function suggest() {
   }
 }
 $('finder').ontoggle=suggest;
-$('related').onchange=$('topic').onchange=suggest;
+$('question').onchange=$('related').onchange=$('topic').onchange=suggest;
 function showFacts(single=false) {
   singleScope=single;
   suggest();
@@ -339,6 +378,7 @@ $('approve').onchange=()=>{
 
 // Keep approvals tied to file identity and invalidate them when the output changes.
 function refresh() {
+  searchCache=null;
   const prior=new Map(results.map(r=>[r.id,r.clean]));
   results=sanitize(files,manual);
   results.forEach((r,i)=>{
@@ -358,6 +398,8 @@ function replaceAll(list,isDemo=false) {
   $('finder').open=false;
   $('related').checked=false;
   $('topic').value='port';
+  $('question').value='words';
+  $('mapping').open=false;
   manual=[];
   redo=[];
   selected='';

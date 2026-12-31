@@ -110,13 +110,14 @@ function read(file) {
 }
 if(require.main===module) {
   const [action,file,count,input]=process.argv.slice(2);
-  if(action==='template') fs.writeFileSync(file,JSON.stringify(template(),null,2),{flag:'wx'});
+  if(action==='coverage') require('./coverage').run();
+  else if(action==='template') fs.writeFileSync(file,JSON.stringify(template(),null,2),{flag:'wx'});
   else if(action==='benchmark') {
     console.log(file?'Provided training ratings':'Simulated training ratings');
     console.table(benchmark(fit(file?read(file):simulate())));
   } else if(action==='prepare') prepare(file,Number(count),input==='--simulate'?simulate():read(input));
   else if(action==='report') console.table(report(read(file)));
   else if(action==='keys') console.table(heldOut.map(c=>({family:c.family,answer:c.answer,lines:c.targets.join(', ')})));
-  else throw Error('Use template, benchmark, prepare, keys or report');
+  else throw Error('Use coverage, template, benchmark, prepare, keys or report');
 }
 module.exports={template,simulate,fit,hints,benchmark,prepare,report};

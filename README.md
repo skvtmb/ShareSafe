@@ -20,7 +20,9 @@ Copy checks the current file. Markdown and ZIP check the batch. Hints stay out o
 
 Open **Find lines in redacted copies** below the text panes. Choose Ports, Authorization or Timeout. By default, the search matches the whole token `port`, `authorization` or `timeout`. Turn on **Include related terms** to look for terms such as `proxy_pass` or `request_duration`. Choose a result to select the line in the redacted pane. Numbers refer to the current copies.
 
-The list contains at most three pointers. It can miss evidence or include unrelated lines. The feature never changes redactions or adds hints to exports. Feedback-based ranking is limited to the separate [research kit](study/ranking.ru.md).
+In v0.7.0, choose the port comparison question to prioritize upstream, proxy_pass and PORT. Expand **Check the service hostname** for the separate hostname reference. Choose the listening port question to locate listen. Matching lines with different leading HH:MM:SS timestamps can share a button. Press it repeatedly to cycle through occurrences. Check ambiguous service mappings manually.
+
+The main list contains at most three pointers. It can miss evidence or include unrelated lines. The feature never changes redactions or adds hints to exports. Feedback-based ranking is limited to the separate [research kit](study/ranking.ru.md).
 
 ## Work offline
 
@@ -79,7 +81,9 @@ With Node.js 22 or later and `unzip` available, run:
 node tests/check.js
 ```
 
-Version 0.6.0 checks 23 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. Authorization and timeout searches help locate lines. They do not diagnose incidents. The [study kit](study/README.md) is ready for a future participant study. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
+Version 0.7.0 checks 23 synthetic cases, including cross-file host identity, port settings and intentional manual redactions. The [test suite](tests/utility.js) checks copies, Markdown and extracted ZIP entries. Authorization and timeout searches help locate lines. They do not diagnose incidents. The [study kit](study/README.md) is ready for a future participant study. These checks cover known examples only. See the [roadmap](BACKLOG.md) and [evaluation plan](docs/utility-backlog.ru.md) in Russian.
+
+Run `node study/experiment.js coverage` to compare repeated messages and role selection. [Results](study/coverage.ru.md) and [research backlog](docs/research-backlog.ru.md) are in Russian.
 
 See [Contributing](CONTRIBUTING.md) for browser checks and [Security](SECURITY.md) for private reporting.
 

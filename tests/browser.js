@@ -63,6 +63,18 @@
     check(current===1 && getSelection().toString().trim()==='proxy_pass http://host-02:8080;' &&
       $('panes').classList.contains('showClean'),'line navigation across replacements');
     getSelection().removeAllRanges();click('before');
+    const question=value=>{$('question').value=value;$('question').onchange();};
+    $('question').focus();
+    check(document.activeElement===$('question'),'question focus');
+    question('listen');
+    $('suggestions').firstChild.click();
+    check(current===1 && getSelection().toString().trim()==='listen 443;','listener role');
+    question('compare');
+    check($('suggestions').children.length===3 && !$('mapping').hidden,'three roles plus hostname');
+    $('mapping').querySelector('summary').click();
+    $('mappingLine').firstChild.click();
+    check(current===2 && getSelection().toString().trim()==='hostname: host-02','hostname navigation');
+    getSelection().removeAllRanges();click('before');
     click('ports');
     for(let i=0;i<2;i++) {
       for(let j=0;j<2;j++) {
@@ -79,6 +91,8 @@
     getSelection().removeAllRanges();getSelection().addRange(range);
     document.onselectionchange();click('hide');click('apply');
     check($('findings').textContent.includes(t('скрыто','hidden')),'port hidden');
+    check($('searchScope').textContent.includes(t('скрыты','hidden')),'hidden role');
+    question('words');
     click('copy');
     check($('gate').open && $('exportFacts').textContent.includes(t('Текущий файл','Current file')) &&
       !$('findings').textContent.includes(t('Порт прокси','Proxy port')),'single scope');
@@ -98,6 +112,19 @@
     click('reset');
     check(!$('ports').checked && !$('findings').textContent && !$('exportFacts').textContent,'clear evidence');
     check(!$('finder').open && !$('related').checked && !$('suggestions').children.length,'search cleared');
+    paste('password: |\n  SECRET_A\n  SECRET_B\n10:01:01 INFO port check\n10:01:02 INFO port check\n10:01:03 INFO port check');
+    $('finder').open=true;suggest();
+    check($('suggestions').children.length===1 && $('suggestions').textContent.includes('1/3'),'repeat count');
+    for(let i=1;i<=3;i++) {
+      $('suggestions').firstChild.click();
+      check(getSelection().toString()==='10:01:0'+i+' INFO port check','repeat navigation after YAML');
+    }
+    getSelection().removeAllRanges();
+    paste('listen 8443;');question('listen');
+    $('tabs').firstChild.lastChild.click();
+    $('suggestions').firstChild.click();
+    check(current===0 && getSelection().toString()==='listen 8443;','reference after removal');
+    getSelection().removeAllRanges();click('reset');click('before');
     paste('HTTP/1.1 401 Unauthorized\nAuthorization: Bearer FIXTURE_VALUE\nrequest_duration=1500ms');
     $('finder').open=true;
     $('topic').value='authorization';$('topic').onchange();

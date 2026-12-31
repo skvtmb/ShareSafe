@@ -73,7 +73,7 @@ async function regressions() {
   assert.deepEqual(sanitize([{text:'app:\n  password: |\n  unclear'}])[0].warnings,[2]);
   await checkZip();
 }
-regressions().then(require('./utility')).catch(error=>{console.error(error.message);process.exitCode=1;});
+regressions().then(require('./utility')).then(require('./coverage')).catch(error=>{console.error(error.message);process.exitCode=1;});
 
 const {markdownText}=require('../zip');
 const scoped=sanitize([

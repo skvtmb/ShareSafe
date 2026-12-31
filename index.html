@@ -57,10 +57,21 @@
               <option value="timeout" data-en="Timeout">Тайм-аут</option>
             </select>
           </label>
-          <label><input id="related" type="checkbox" autocomplete="off"><span data-en="Include related terms">Искать связанные термины</span></label>
+          <label id="questionLabel"><span data-en="Question">Вопрос</span>
+            <select id="question" autocomplete="off">
+              <option value="words" data-en="Search by term">Поиск по слову</option>
+              <option value="compare" data-en="Do proxy and app ports match?">Совпадают ли порты прокси и приложения?</option>
+              <option value="listen" data-en="Which port accepts connections?">Какой порт принимает соединения?</option>
+            </select>
+          </label>
+          <label id="relatedLabel"><input id="related" type="checkbox" autocomplete="off"><span data-en="Include related terms">Искать связанные термины</span></label>
         </div>
         <p id="searchScope"></p>
         <div id="suggestions" aria-live="polite"></div>
+        <details id="mapping" hidden>
+          <summary data-en="Check the service hostname">Проверить имя сервиса</summary>
+          <div id="mappingLine"></div>
+        </details>
       </details>
     </section>
     <div class="row review">
