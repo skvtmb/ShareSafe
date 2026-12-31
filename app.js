@@ -227,7 +227,61 @@ function render() {
   $('pending').hidden=files.length===reviewed.size;
   $('pending').textContent=t('К непроверенным','Next unchecked');
 }
+// Offsets are measured in the redacted copy, including replacement marks.
+function openLine(hit) {
+  goTo(hit.file);
+  view(true);
+  const pane=$('clean'),range=document.createRange();
+  const walker=document.createTreeWalker(pane,NodeFilter.SHOW_TEXT);
+  let offset=0;
+  for(let node=walker.nextNode();node;node=walker.nextNode()) {
+    const end=offset+node.length;
+    if(hit.start>=offset && hit.start<end) range.setStart(node,hit.start-offset);
+    if(hit.start+hit.length<=end) {
+      range.setEnd(node,hit.start+hit.length-offset);
+      break;
+    }
+    offset=end;
+  }
+  pane.focus();
+  getSelection().removeAllRanges();
+  getSelection().addRange(range);
+  pane.scrollTop+=range.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight/3;
+  pane.scrollLeft=0;
+}
+let singleScope=false;
+function suggest() {
+  const panel=$('suggestions');
+  panel.replaceChildren();
+  $('searchScope').textContent='';
+  if(!$('finder').open || !results.length) return;
+  const copies=singleScope?[results[current].clean]:results.map(r=>r.clean);
+  const hits=lineRanking.top(copies,$('topic').value,$('related').checked?'expanded':'exact');
+  const scope=singleScope?t('Текущий файл. ','Current file. '):t('Весь набор. ','Entire batch. ');
+  const term=$('topic').value;
+  const criteria=$('related').checked?t(' и связанные термины. ',' and related terms. '):'. ';
+  $('searchScope').textContent=scope+term+criteria+(hits.length?
+    t('До трёх строк для просмотра. Проверьте контекст.','Up to three lines to review. Check the context.'):
+    t('Совпадений нет.','No matches.'));
+  for(const hit of hits) {
+    const button=document.createElement('button');
+    const file=singleScope?current:hit.file;
+    button.textContent=t('Файл ','File ')+(file+1)+t(' · строка ',' · line ')+hit.line;
+    button.onclick=()=>openLine({...hit,file});
+    panel.append(button);
+  }
+  if(singleScope && results.length>1) {
+    const all=document.createElement('button');
+    all.textContent=t('Искать во всех файлах','Search all files');
+    all.onclick=()=>{showFacts();$('topic').focus();};
+    panel.append(all);
+  }
+}
+$('finder').ontoggle=suggest;
+$('related').onchange=$('topic').onchange=suggest;
 function showFacts(single=false) {
+  singleScope=single;
+  suggest();
   const panel=$('findings');
   panel.replaceChildren();
   $('exportFacts').textContent='';
@@ -301,6 +355,9 @@ function replaceAll(list,isDemo=false) {
   current=0;
   example=isDemo;
   $('ports').checked=false;
+  $('finder').open=false;
+  $('related').checked=false;
+  $('topic').value='port';
   manual=[];
   redo=[];
   selected='';

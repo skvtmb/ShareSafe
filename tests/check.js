@@ -94,3 +94,4 @@ assert.deepEqual(sanitize([{text:multiline}],[multiline])[0].fieldWarnings,[2,3]
 assert.deepEqual(sanitize([{text:'password: | # example\n  DEMO'}])[0].fieldWarnings,[]);
 require('./diagnostics');
 require('./study');
+require('./ranking');

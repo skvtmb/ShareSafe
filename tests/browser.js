@@ -54,6 +54,15 @@
     check(!$('ports').checked && !$('findings').textContent,'opt in');
     $('ports').focus();
     check(document.activeElement===$('ports'),'keyboard focus');
+    $('finder').querySelector('summary').click();
+    await new Promise(resolve=>setTimeout(resolve,30));
+    check(!$('related').checked && $('suggestions').children.length===1,'exact line search');
+    click('related');
+    check($('suggestions').children.length===3,'expanded line search');
+    $('suggestions').children[1].click();
+    check(current===1 && getSelection().toString().trim()==='proxy_pass http://host-02:8080;' &&
+      $('panes').classList.contains('showClean'),'line navigation across replacements');
+    getSelection().removeAllRanges();click('before');
     click('ports');
     for(let i=0;i<2;i++) {
       for(let j=0;j<2;j++) {
@@ -75,6 +84,8 @@
       !$('findings').textContent.includes(t('Порт прокси','Proxy port')),'single scope');
     click('proceed');await Promise.resolve();
     const privateText=/8000|DEMO_ONLY|example\.org|192\.0\.2\.14/;
+    check($('searchScope').textContent.includes(t('Текущий файл','Current file')) &&
+      $('suggestions').children.length===3,'search export scope');
     check(!privateText.test(clipboard+$('diagnostic').outerHTML+$('gate').outerHTML),'private diagnostics');
     click('undo');
     check($('findings').textContent.includes(t('различаются','differ')),'undo diagnostics');
@@ -86,6 +97,17 @@
     clipboard='';
     click('reset');
     check(!$('ports').checked && !$('findings').textContent && !$('exportFacts').textContent,'clear evidence');
+    check(!$('finder').open && !$('related').checked && !$('suggestions').children.length,'search cleared');
+    paste('HTTP/1.1 401 Unauthorized\nAuthorization: Bearer FIXTURE_VALUE\nrequest_duration=1500ms');
+    $('finder').open=true;
+    $('topic').value='authorization';$('topic').onchange();
+    $('suggestions').firstChild.click();
+    check(getSelection().toString()==='Authorization: Bearer [REDACTED]','auth copy only');
+    $('topic').value='timeout';$('topic').onchange();
+    check(!$('suggestions').children.length,'exact timeout');
+    click('related');
+    check($('suggestions').children.length===1 && !$('diagnostic').outerHTML.includes('FIXTURE_VALUE'),'related timeout');
+    click('reset');click('before');
     paste('Example Team at admin@example.org');
     paste('Example Team\n```\npassword: DEMO_ONLY');
     check(results.length===2 && filename(0)!==filename(1),'duplicate names');

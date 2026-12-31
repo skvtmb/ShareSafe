@@ -19,7 +19,9 @@ Use fictional inputs only. In [incidents.js](tests/fixtures/incidents.js), give 
 
 For gateway cases, list facts absent from the source separately from facts deliberately lost after a manual replacement. A missing required fact produces `missing`, a removed required fact produces `lost`. Both can be expected outcomes. Run `node tests/check.js` offline and check the per-format totals. A changed span, exposed field, wrong alias, unexpected loss or different archive entry must fail. Inspect the case locally by ID. Keep original values out of failure messages.
 
-Run `node tests/ui.js --offline --mobile` to open a temporary local HTML copy. Only the test runner sends a completion signal to loopback. Keep ports.js in the offline package and Pages manifest. The [study kit](study/README.md) is separate from the website. Never commit participant data.
+Run `node tests/ui.js --offline --mobile` to open a temporary local HTML copy. Only the test runner sends a completion signal to loopback. Keep ports.js and ranking.js in the offline package and Pages manifest. The [study kit](study/README.md) is separate from the website. Never commit participant data.
+
+Run `node study/experiment.js benchmark` for the deterministic synthetic comparison. The [protocol](study/ranking.ru.md) covers training ratings and a separate recipient study. Keep study/corpus.js and study/experiment.js out of the website. Only pass redacted copies to lineRanking.top in the app.
 
 ## Deployment
 

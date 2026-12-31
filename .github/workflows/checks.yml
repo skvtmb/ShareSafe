@@ -30,7 +30,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           mkdir site
-          cp index.html style.css app.js redact.js ports.js zip.js LICENSE site/
+          cp index.html style.css app.js redact.js ports.js ranking.js zip.js LICENSE site/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
