@@ -90,7 +90,7 @@
           <p data-en="The same request ID occurs in multiple files. Select one source or confirm that these lines describe the same request.">Номер запроса повторяется в разных файлах. Выберите один источник или подтвердите, что строки относятся к одному запросу.</p>
           <label><input id="sharedTrace" type="checkbox" autocomplete="off"><span data-en="I verified that these files use the same request ID for this operation">Я проверил, что в этих файлах номер обозначает одну и ту же операцию</span></label>
         </div>
-        <p id="searchScope"></p>
+        <p id="searchScope" role="status"></p>
         <div id="suggestions" aria-live="polite"></div>
         <details id="mapping" hidden>
           <summary data-en="Check the service hostname">Проверить имя сервиса</summary>
@@ -113,7 +113,7 @@
     </div>
   </div>
   <details id="limits">
-    <summary data-en="ShareSafe 1.1.0 · What to check before sharing">ShareSafe 1.1.0 · Что проверить перед отправкой</summary>
+    <summary data-en="ShareSafe 1.2.0 · What to check before sharing">ShareSafe 1.2.0 · Что проверить перед отправкой</summary>
     <p data-en="Read the whole copy. Check names, custom fields and combinations of details that could identify someone.">Прочитайте копию целиком. Проверьте имена, нестандартные поля и сочетания признаков, по которым можно узнать человека.</p>
     <p data-en="Matching aliases help compare settings within this batch. Port differences alone do not prove why a request failed.">Одинаковые псевдонимы помогают сравнить настройки внутри набора. По одному расхождению портов нельзя установить причину сбоя.</p>
     <p data-en="Leaving this page clears the batch. Switching tabs keeps it open. Check clipboard history and downloaded files separately.">При уходе со страницы набор очищается. При переключении вкладок он остаётся открытым. Отдельно проверьте историю буфера обмена и скачанные файлы.</p>

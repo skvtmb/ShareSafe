@@ -61,9 +61,13 @@ function incidentEvidence(files,question,selection=0,shared=false) {
   const before=parse('text'),after=parse('clean');
   const ids=[...before.keys()];
   const count=ids.length;
-  const result={count,hits:[],missing:[],state:'missing'};
+  const result={count,hits:[],missing:[],gaps:[],state:'missing'};
   if(count>100) return {...result,count:0,state:'review'};
-  if(!count) {result.missing=required;return result;}
+  if(!count) {
+    result.missing=required;
+    result.gaps=required.map(role=>({role,cause:'absent'}));
+    return result;
+  }
   if(count>1 && (ids.some(id=>id.startsWith('file:')) || !selection)) {
     result.state='review';
     if(ids.some(id=>id.startsWith('file:'))) result.count=0;
@@ -79,9 +83,18 @@ function incidentEvidence(files,question,selection=0,shared=false) {
   let hidden=false,invalid=false;
   for(const key of required) {
     const original=src.rows.get(key),row=copy?.rows.get(key);
-    if(!original) result.missing.push(key);
-    else if(original.value==null) invalid=true;
-    else if(!row || row.file!==original.file || row.value!==original.value) hidden=true;
+    if(!original) {
+      result.missing.push(key);
+      const elsewhere=ids.some(k=>k!==id && before.get(k).rows.has(key));
+      result.gaps.push({role:key,cause:elsewhere?'other':'absent'});
+      continue;
+    }
+    if(original.value==null) invalid=true;
+    else if(!row || row.file!==original.file || row.value!==original.value) {
+      hidden=true;
+      result.gaps.push({role:key,cause:'hidden'});
+      continue;
+    }
     if(row) result.hits.push({file:row.file,role:row.role,positions:row.positions});
   }
   if(invalid) result.state='review';

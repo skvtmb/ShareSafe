@@ -168,6 +168,8 @@ function sanitize(files, manual = []) {
       const prev = spans.at(-1);
       if (!prev || prev.end <= hit.start) spans.push(hit);
       else {
+        // A merged secret still needs a warning if a user rule crossed a diagnostic line.
+        if (hit.type==='manual' || prev.type==='manual') prev.manual=true;
         if (hit.end > prev.end) {
           prev.type='secret';
           prev.reason='overlap';

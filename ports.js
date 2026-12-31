@@ -90,6 +90,15 @@ portEvidence.listener=function listener(files) {
   return rows(source.clean).some(line=>portEvidence.role(line)==='listen')?'visible':'hidden';
 };
 
+// Use source and copy states, not search misses (a masked port is not absent).
+portEvidence.gaps=function gaps(files,question) {
+  const states=question==='listen'?{listen:portEvidence.listener(files)}:portEvidence(files);
+  return Object.entries(states).filter(([role,state])=>role!=='result' &&
+    (state==='missing'||state==='hidden')).map(([role,state])=>({
+      role,cause:state==='hidden'?'hidden':'absent'
+    }));
+};
+
 // A pointer can locate a line without establishing that its service is unique.
 portEvidence.verdict=function verdict(files,question,plan) {
   if(plan.ambiguous) return 'review';

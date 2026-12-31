@@ -100,6 +100,8 @@
     check($('findings').textContent.includes(t('скрыто','hidden')),'port hidden');
     check(!$('lossNotice').hidden,'manual loss warning');
     check($('searchScope').textContent.includes(t('скрыты','hidden')),'hidden role');
+    check($('searchScope').textContent.includes(t('Порт приложения','Application port')) &&
+      !$('searchScope').textContent.includes(t('нет в исходнике','missing from source')),'masked port reason');
     question('words');
     click('copy');
     check($('gate').open && $('exportFacts').textContent.includes(t('Текущий файл','Current file')) &&
@@ -181,6 +183,45 @@
       check(document.documentElement.scrollWidth<=innerWidth,'question layout');
     }
     click('reset');click('before');
+    paste('request_id=first request_duration=3167ms');
+    paste('request_id=next request_timeout=1s');
+    $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');
+    choose('requestIndex','1');
+    for(let i=0;i<2;i++) {
+      for(let j=0;j<2;j++) {
+        check($('searchScope').textContent.includes(t('Лимит — относится к другому запросу','Limit — belongs to another request')) &&
+          document.documentElement.scrollWidth<=innerWidth,'another request explanation');
+        click('lang');
+      }
+      click('theme');
+    }
+    choose('sourceFile','0');
+    check($('searchScope').textContent.includes(t('нет в исходнике','missing from source')),'one file explanation');
+    click('markdown');
+    check($('gate').open && $('sourceFile').value==='-1' &&
+      !$('exportFacts').textContent.includes(t('нет в исходнике','missing from source')),'export recomputes whole batch');
+    click('inspect');removeFile(1);
+    check($('searchScope').textContent.includes(t('нет в исходнике','missing from source')),'removed other request');
+    click('reset');
+    paste('password=R5AX_C3BL\nrequest_duration=1234ms\nrequest_timeout=1s');
+    $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');
+    manual.push({value:'C3BL\nrequest_duration=1234ms'});refresh();
+    const concealed=/1234|R5AX|C3BL/;
+    const why=()=> $('searchScope').textContent.includes(t('Длительность — скрыто','Duration — hidden'));
+    check(why() && !$('lossNotice').hidden,'overlap explains hidden duration');
+    click('undo');check(!why() && $('searchScope').textContent.includes('234'),'evidence restored');
+    click('redo');check(why(),'redo restores explanation');
+    click('copy');
+    check($('gate').open && $('exportFacts').textContent.includes(t('Длительность','Duration')) &&
+      !concealed.test($('diagnostic').outerHTML+$('gate').outerHTML),'gate without values');
+    click('proceed');await Promise.resolve();
+    check(!concealed.test(clipboard),'overlap clipboard');
+    click('approve');click('markdown');click('copyMarkdown');await Promise.resolve();
+    check(!concealed.test(clipboard),'overlap markdown');
+    $('preview').close();click('download');
+    check(!concealed.test(await zip.text()),'overlap zip');
+    clipboard='';
+    click('reset');
     paste('request_id=scoped77 request_duration=3s');
     paste('request_id=scoped77 request_timeout=1s');
     $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');

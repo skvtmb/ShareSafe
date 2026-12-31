@@ -1,0 +1,58 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {select,evaluate}=require('../study/sufficiency');
+const {packets,inspect,verify}=require('../study/boundaries');
+const {profile}=require('../study/combination');
+const rank=require('../ranking');
+const line=(role,score,confidence=1,source='one')=>({id:role,source,score,membership:{[role]:confidence}});
+const sets=[['upstream','proxy','application']];
+const trio=[line('upstream',.8),line('proxy',.9),line('application',1)];
+assert.equal(evaluate(null,trio),null);
+assert.equal(evaluate(sets,[]).degree,0);
+assert.equal(evaluate(sets,trio).degree,.8);
+assert.equal(evaluate(sets,[...trio.slice(1),line('keyword',1)]).degree,0);
+assert.equal(evaluate(sets,[...trio.slice(1),line('upstream',1,1,'other')]),null);
+assert.equal(select(sets,[{...trio[0],conflict:true}]),null);
+assert.throws(()=>evaluate(sets,[{...trio[0],membership:{proxy:1,upstream:1}}]));
+const alternate=[...sets,['direct']];
+assert.equal(evaluate(alternate,[...trio,line('direct',.95,.85)]).degree,.85);
+assert.deepEqual(select(alternate,[...trio,line('direct',.95)]).chosen.map(l=>l.id),['direct']);
+assert.equal(select([['direct']],[line('direct',.5,.9)]).chosen.length,0);
+assert.equal(select([['direct']],[line('direct',.51,.9)]).chosen.length,1);
+assert.deepEqual(select([['direct']],[line('direct',0)]).metrics.dictionaryGaps,['direct']);
+assert.equal(select([[...sets[0],'hostname']],[...trio,line('hostname',.55)]).metrics.complete,false);
+const S={port:{proxy:.9},proxy:{port:.2}};
+const forward=rank.expand({port:.8},S),reverse=rank.expand({proxy:.8},S);
+assert.equal(evaluate([['r']],[line('r',rank.score('proxy',forward))]).degree,.8);
+assert.equal(evaluate([['r']],[line('r',rank.score('port',reverse))]).degree,.2);
+const p=packets[0];
+assert(inspect(p,p.text).full);
+assert(inspect(p,p.expected+' Q7AX').partial);
+for(const value of [p.text,p.expected+' Q7AX',p.expected+'Z',p.expected.replace('8181','')])
+  assert.throws(()=>verify(p,value));
+const repeated=Array(3).fill({id:7,role:'writer'});
+assert.equal(profile(repeated,['role']).events,1);
+assert.equal(profile([],['hour']).share,null);
+assert.throws(()=>profile([...repeated,{id:7,role:'reader'}],['role']));
+module.exports=async function checkUtility() {
+  const {boundaries,sufficiency:s,combination:c}=await require('../study/utility')();
+  for(const name of ['copy','markdown','zip']) {
+    const channel=boundaries[name];
+    assert.equal(channel.packets,7);
+    assert.deepEqual(channel.affected,{full:0,partial:0,safeExtra:1,lost:1});
+    assert.equal(channel.decisions.rates.intentionalLoss.k,1);
+    assert.equal(channel.decisions.rates.unexpectedLoss.k,0);
+  }
+  assert.equal(s.base.complete,7);
+  assert.equal(s.fuzzy.complete,7);
+  assert.equal(s.needsMore,1);
+  assert.equal(s.rows.find(r=>r.id==='weather-masked').base.complete,false);
+  assert.equal(s.rows.find(r=>r.id==='weather-conflict').degree,null);
+  assert.equal(s.rows.find(r=>r.id==='library-one').dictionaryGaps.length,1);
+  assert(c.single.every(x=>x.singles===0));
+  assert.deepEqual(c.combined.map(r=>r.singles),[4,4]);
+  assert.deepEqual(c.coarse.groupsBySize,{2:2});
+  assert.equal(c.answerLoss.lost,4);
+  assert.equal(c.timeOnly.singles,0);
+  console.log('PASS SS-51, SS-52, SS-54: boundaries, role sets and combined records');
+};

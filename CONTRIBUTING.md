@@ -35,6 +35,8 @@ Run `node tests/release.js` for the [SS-45 report](docs/release-1.0.ru.md). Pres
 
 Run `node study/decisions.js` and `node study/ablation.js` for the [v1.1.0 comparisons](docs/release-1.1.ru.md). Keep related cases in one split. Never replace frozen answers with observed output. Use `node tests/ui.js --offline --dense` for the isolated rendering benchmark. Its worker is for synthetic inputs only. Keep the production CSP unchanged.
 
+Run `node study/utility.js` for [SS-51–54](docs/release-1.2.ru.md). Annotate secrets separately from facts to preserve. Exercise all three exports. A masked field at the expected line number cannot count as evidence. Keep combinatorial experiments out of the website.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.

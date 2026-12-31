@@ -8,6 +8,12 @@ ShareSafe helps you redact logs and configuration files before sharing them in a
 
 ![The 502 demo shows the original gateway log and the redacted copy side by side.](docs/demo.png)
 
+## Version 1.2.0
+
+Question-specific hints identify which evidence is missing from the source, hidden by redaction, or associated with another request. A manual selection that overlaps an automatic mask still triggers a warning when it touches diagnostic lines. Markdown and ZIP export reset the single-file search filter.
+
+Run `node study/utility.js` for the [synthetic evaluation](docs/release-1.2.ru.md). The fuzzy selector and the combined-record experiment remain research tools. The app keeps its existing ranking. Physical phone and participant checks remain open.
+
 ## Version 1.1.0
 
 For a 401 or timeout question, use **Source** to inspect one file. When the same request ID occurs across files, confirm that it identifies one operation before combining evidence. A confirmation cannot resolve conflicting values. Changing the batch or question resets it. The source filter affects search only. ZIP and Markdown still contain the whole batch.

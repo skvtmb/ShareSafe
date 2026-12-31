@@ -286,6 +286,7 @@ function suggest() {
     const plan=incident?incidentEvidence(batch,question,selection,$('sharedTrace').checked):
       lineRanking.find(batch.map(r=>r.clean),term,mode,question);
     const state=incident?plan.state:question==='words'?null:portEvidence.verdict(batch,question,plan);
+    if(!incident && state && state!=='review') plan.gaps=portEvidence.gaps(batch,question);
     searchCache={key,plan,state};
     $('mapping').open=false;
   }
@@ -304,7 +305,7 @@ function suggest() {
     status:t('Статус HTTP','HTTP status'),duration:t('Длительность','Duration'),limit:t('Лимит','Limit'),
     upstream:t('Назначение в журнале','Log target'),proxy:t('Порт прокси','Proxy port'),
     application:t('Порт приложения','Application port'),listen:t('Входящий порт','Listening port'),
-    hostname:t('Имя сервиса','Service hostname'),match:t('Совпадение','Match')
+    identity:t('Связь сервисов','Service mapping'),hostname:t('Имя сервиса','Service hostname'),match:t('Совпадение','Match')
   };
   const delta=plan.delta?t(plan.delta.replace('.',',')+' мс',plan.delta+' ms'):'';
   const outcomes={
@@ -314,17 +315,27 @@ function suggest() {
     equalTime:t('Длительность равна лимиту.','Duration equals the limit.'),
     visible:t('Входящий порт указан в listen.','See listen for the incoming port.'),
     hidden:t('Нужные сведения скрыты.','Required evidence is hidden.'),
-    missing:t('В исходных данных не хватает сведений.','Source evidence is missing.'),
+    missing:t('Для ответа не хватает сведений.','More evidence is needed.'),
     review:term!=='port'?t('Проверьте формат и связь с запросом.','Check the format and request identity.'):t('Проверьте формат и связь сервисов вручную.','Check format and service mapping manually.'),
     equal:t('Порты совпадают. Проверьте имя сервиса.','Ports match. Check the service hostname.'),
     different:t('Порты различаются. Проверьте имя сервиса.','Ports differ. Check the service hostname.')
   };
   const criteria=mode==='expanded'?t(' и связанные термины. ',' and related terms. '):'. ';
-  const gaps=plan.missing.map(role=>reasons[role]);
-  const missing=gaps.length?' '+t('Нет в копии','Missing in copy')+' · '+gaps.join(', '):'';
-  $('searchScope').textContent=scope+(state?outcomes[state]+missing:term+criteria+(plan.hits.length?
+  const causes={
+    absent:t('нет в исходнике','missing from source'),
+    hidden:t('скрыто при обработке','hidden by redaction'),
+    other:t('относится к другому запросу','belongs to another request')
+  };
+  $('searchScope').textContent=scope+(state?outcomes[state]:term+criteria+(plan.hits.length?
     t('До трёх строк для просмотра. Проверьте контекст.','Up to three lines to review. Check the context.'):
     t('Совпадений нет.','No matches.')));
+  for(const {role,cause} of plan.gaps||[]) {
+    const gap=document.createElement('span');
+    gap.className='evidenceGap';
+    const label=role==='upstream'?t('Порт назначения','Destination port'):reasons[role];
+    gap.textContent=' '+label+' — '+causes[cause]+'.';
+    $('searchScope').append(gap);
+  }
   function pointer(hit) {
     const button=document.createElement('button');
     const file=singleScope?current:index>=0?index:hit.file;
@@ -369,7 +380,7 @@ function touchesEvidence(file) {
     while(span<file.spans.length && file.spans[span].end<=start) span++;
     if(span===file.spans.length) return false;
     for(let i=span;i<file.spans.length && file.spans[i].start<start+m[0].length;i++) {
-      if(['manual','person'].includes(file.spans[i].type) && pattern.test(m[0])) return true;
+      if((file.spans[i].manual || ['manual','person'].includes(file.spans[i].type)) && pattern.test(m[0])) return true;
     }
   }
   return false;
@@ -644,6 +655,12 @@ $('redo').onclick=()=>{manual.push(redo.pop());refresh();};
 
 function requestExport(action,single=false) {
   const indices=single?[current]:files.map((_,i)=>i);
+  // A file filter is for inspection only. Re-evaluate the entire export.
+  if(!single && Number($('sourceFile').value||-1)>=0) {
+    $('sourceFile').value='-1';
+    $('requestIndex').replaceChildren();
+    $('sharedTrace').checked=false;
+  }
   showFacts(single);
   const remaining=indices.filter(pending);
   if (!remaining.length) return action();
@@ -656,6 +673,7 @@ function requestExport(action,single=false) {
   if(!blocked) $('exportFacts').textContent=[
     $('lossNotice').textContent,
     $('findings').firstChild?.textContent,
+    ...Array.from($('findings').querySelectorAll('.attention'),el=>el.textContent),
     $('finder').open && searchCache?.state && $('searchScope').textContent
   ].filter(Boolean).join(' ');
   $('gate').showModal();

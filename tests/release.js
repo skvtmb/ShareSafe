@@ -24,7 +24,7 @@ async function release() {
   for(const file of sources.filter(s=>s.endsWith('.js')&&!s.startsWith('tests/'))) {
     assert.doesNotMatch(read(file),/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|caches|serviceWorker|pushState|replaceState)\b|document\.cookie/,file+' I/O');
   }
-  const report={version:'1.1.0',synthetic:true,dataset,sources:Object.fromEntries(sources.map(s=>[s,hash(s)])),
+  const report={version:'1.2.0',synthetic:true,dataset,sources:Object.fromEntries(sources.map(s=>[s,hash(s)])),
     batches:batches.length,files:0,byFormat:{},channels:['copy','markdown','zip'],diagnostics:[]};
   const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'ss45-'));
   try {
