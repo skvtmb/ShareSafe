@@ -6,7 +6,28 @@ const demo = [
   {name:'compose.yml',text:'services:\n  orders:\n    hostname: orders.example.org\n    image: orders:latest\n    environment:\n      PORT: 8000\n      API_KEY: DEMO_ONLY\n      CONTACT: admin@example.org'}
 ];
 let files=[], results=[], manual=[], current=0, example=false, version=0, selection='';
-function message(s='') { $('status').textContent=s; }
+let english=!navigator.language.toLowerCase().startsWith('ru');
+const t=(ru,en)=>english?en:ru;
+let statusText=[];
+function message(ru='',en='') {
+  statusText=[ru,en];
+  $('status').textContent=t(ru,en);
+}
+function localize() {
+  document.documentElement.lang=t('ru','en');
+  document.title='ShareSafe · '+t('Проверка файлов','Review files');
+  for (const el of document.querySelectorAll('[data-en]')) {
+    el.dataset.ru ??= el.textContent;
+    el.textContent=t(el.dataset.ru,el.dataset.en);
+  }
+  $('lang').textContent=t('EN','RU');
+  $('lang').setAttribute('aria-label',t('Switch to English','Переключить на русский'));
+  $('input').placeholder=t('Лог или конфигурация','Log or configuration');
+  $('tabs').setAttribute('aria-label',t('Файлы','Files'));
+  message(...statusText);
+}
+$('lang').onclick=()=>{english=!english;localize();render();};
+localize();
 function draw(el,file,after) {
   el.replaceChildren();
   let pos=0;
@@ -20,7 +41,7 @@ function draw(el,file,after) {
 }
 const reviewed = new Set();
 function pending(i) {
-  return results[i]?.warnings.length && !reviewed.has(i);
+  return (results[i]?.warnings.length || results[i]?.jsonWarning) && !reviewed.has(i);
 }
 function render() {
   selection='';
@@ -29,13 +50,21 @@ function render() {
   $('copy').disabled=!files.length || !!pending(current);
   $('download').disabled=!files.length || results.some((_,i)=>pending(i));
   $('review').hidden=!pending(current);
-  $('warning').textContent='Неясно, где заканчивается значение YAML. Проверьте строки ' + (results[current]?.warnings.join(', ') || '') + ' и текст ниже.';
+  const lines=results[current]?.warnings.join(', ');
+  $('warning').textContent=[
+    lines && t('Проверьте границы блока YAML со строки '+lines+'.','Check the YAML block boundaries at line(s) '+lines+'.'),
+    results[current]?.jsonWarning && t('Нарушена структура JSON. Проверьте результат как обычный текст.','Invalid or incomplete JSON. Review the output as plain text.')
+  ].filter(Boolean).join(' ');
   $('demo').hidden=example;
-  $('hint').textContent=example?'Демо · Ошибка 502. Сравните порт в nginx.conf и compose.yml. Ваши файлы заменят пример.':'Выделите текст в оригинале, чтобы скрыть его во всех файлах.';
+  $('hint').textContent=example
+    ? t('Демо · Ошибка 502. Сравните порты в nginx.conf и compose.yml. Ваши файлы заменят пример.',
+        '502 demo · Compare the ports in nginx.conf and compose.yml. Adding files replaces this example.')
+    : t('Выделите текст в оригинале, чтобы скрыть его во всех файлах.',
+        'Select text in the original to hide it across all files.');
   $('tabs').replaceChildren();
   results.forEach((f,i)=>{
     const tab=document.createElement('button');
-    tab.textContent=(pending(i)?'⚠ ':'')+f.name+' · '+f.spans.length;
+    tab.textContent=(pending(i)?'⚠ ':'')+(files[i].pasted?t('Текст','Text'):f.name)+' · '+f.spans.length;
     tab.className=i===current?'active':'';
     tab.onclick=()=>{current=i;message();render();};
     $('tabs').append(tab);
@@ -43,7 +72,7 @@ function render() {
   const file=results[current] || {text:'',spans:[]};
   draw($('original'),file,false);
   draw($('clean'),file,true);
-  $('stats').textContent='Файлов: '+results.length+'   ·   Всего замен: '+results.reduce((n,f)=>n+f.spans.length,0);
+  $('stats').textContent=t('Файлов: ','Files: ')+results.length+t('   ·   Всего замен: ','   ·   Replacements: ')+results.reduce((n,f)=>n+f.spans.length,0);
 }
 function refresh() {
   reviewed.clear();
@@ -80,7 +109,7 @@ async function loadFiles(items) {
     const list=await Promise.all(items.map(async f=>({name:f.name,text:decoder.decode(await f.arrayBuffer())})));
     if (ticket===version) addFiles(list);
   } catch {
-    if (ticket===version) message('Набор не добавлен. Проверьте формат UTF-8, размер и количество файлов. Пустые файлы не поддерживаются.');
+    if (ticket===version) message('Набор не добавлен. Проверьте формат UTF-8, размер и количество файлов. Пустые файлы не поддерживаются.','Batch rejected. Use nonempty UTF-8 files within the size and file count limits.');
   }
 }
 $('open').onclick=()=>$('picker').click();
@@ -91,11 +120,11 @@ $('paste').onclick=()=>$('modal').showModal();
 $('modal').onclose=()=>{$('input').value='';};
 $('cancel').onclick=()=>$('modal').close();
 $('add').onclick=()=>{
-  try {addFiles([{name:'Текст',text:$('input').value}]);$('modal').close();}
-  catch {alert('Введите непустой текст и проверьте лимиты размера и количества файлов.');}
+  try {addFiles([{pasted:true,text:$('input').value}]);$('modal').close();}
+  catch {alert(t('Введите непустой текст и проверьте лимиты размера и количества файлов.','Enter nonempty text and check the size and file count limits.'));}
 };
 $('reset').onclick=()=>replaceAll([]);
-$('demo').onclick=()=>{if (!files.length || confirm('Заменить текущие файлы примером?')) replaceAll(demo,true);};
+$('demo').onclick=()=>{if (!files.length || confirm(t('Заменить текущие файлы примером?','Replace the current files with the demo?'))) replaceAll(demo,true);};
 document.onselectionchange=()=>{
   const s=getSelection();
   selection=s.rangeCount && $('original').contains(s.getRangeAt(0).commonAncestorContainer)?s.toString():'';
@@ -106,14 +135,14 @@ $('hide').onclick=()=>{
   if (!selection.trim()) return;
   manual.push(selection);
   refresh();
-  message('Все точные совпадения скрыты с учётом регистра.');
+  message('Все точные совпадения скрыты с учётом регистра.','All exact, case-sensitive matches are hidden.');
 };
 $('undo').onclick=()=>{manual.pop();message();refresh();};
 $('approve').onclick=()=>{reviewed.add(current);render();};
 $('copy').onclick=async()=>{
   if (pending(current)) return;
-  try {await navigator.clipboard.writeText(results[current].clean);message('Текст после замены скопирован.');}
-  catch {message('Браузер запретил копирование. Выделите текст справа и скопируйте вручную.');}
+  try {await navigator.clipboard.writeText(results[current].clean);message('Текст после замены скопирован.','Redacted text copied.');}
+  catch {message('Браузер запретил копирование. Выделите текст справа и скопируйте вручную.','Clipboard access denied. Select and copy the redacted text manually.');}
 };
 $('download').onclick=()=>{
   if (results.some((_,i)=>pending(i))) return;

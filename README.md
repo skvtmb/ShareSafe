@@ -18,13 +18,13 @@ Download and extract the [latest release](https://github.com/skvtmb/ShareSafe/re
 
 ## Redact your own files
 
-The interface is in Russian.
+The app starts in Russian for Russian browser locales and English otherwise. Use **EN** or **RU** in the header to switch languages without clearing the batch.
 
-1. Drop files onto the page, choose **Выбрать файлы** (select files), or use **Вставить текст** (paste text) and **Проверить** (check). Your first input replaces the demo. Further inputs join the same batch.
+1. Drop files onto the page, choose **Choose files**, or use **Paste text** and **Review**. Your first input replaces the demo. Further inputs join the same batch.
 2. Open each tab. The number beside the filename counts replacements. Orange highlights show matches in the original. Green highlights show their replacements in the copy.
-3. Select any missed text in the original and click **Скрыть выделенное** (hide selection). This replaces every exact, case-sensitive match across the batch. **Отменить ручную замену** undoes the last manual replacement.
-4. Review the output, including paths, comments and multiline values. Use **Копировать** to copy the current result or **Скачать ZIP** to download all results. If clipboard access fails, copy directly from the output pane.
-5. Choose **Очистить всё** (clear all) before starting a separate batch.
+3. Select any missed text in the original and click **Hide selection**. This replaces every exact, case-sensitive match across the batch. **Undo manual redaction** undoes the last manual replacement.
+4. Review the output, including paths, comments and multiline values. Use **Copy** to copy the current result or **Download ZIP** to download all results. If clipboard access fails, copy directly from the output pane.
+5. Choose **Clear all** before starting a separate batch.
 
 Input must be nonempty UTF-8 text. The batch limit is 20 files and 2,000,000 bytes. PDF, Word documents, images and archives are unsupported.
 
@@ -38,7 +38,9 @@ Input must be nonempty UTF-8 text. The batch limit is 20 files and 2,000,000 byt
 | `password: DEMO_ONLY` | `password: [REDACTED]` |
 | Manually selected text | `[REDACTED]` |
 
-Rules also look for authorization headers, some token formats, credentials in URLs and PEM private key blocks. Numbering starts over with each new batch.
+Rules also look for authorization headers, some token formats, credentials in URLs and PEM private key blocks. Equivalent IPv6 addresses share an alias. Existing alias names in the batch are reserved. Adding files can change numbering, so review all tabs before copying.
+
+In complete JSON objects and arrays, sensitive values become the string "[REDACTED]". Check marked tabs for incomplete JSON or manual changes that break the structure. URL query replacements stop at the next parameter. Encoded secrets and unusual formats can escape detection.
 
 ## Privacy and limits
 
@@ -48,7 +50,7 @@ The original files stay unchanged. The uncompressed `redacted.zip` contains only
 
 For sensitive YAML fields using | or >, ShareSafe hides indented block contents. When it flags an uncertain boundary, review the indicated lines in each marked tab and confirm before copying that file or downloading the batch. Other multiline formats may still leak.
 
-Names, phone numbers, IPv6 addresses, short hostnames and unusual or multiline secrets can survive. Context can still identify people or organizations. Rules can also misclassify filenames or hide the rest of a line. Use the results for discussion only. Never run them as configuration. For particularly sensitive incidents, create a fictional example instead.
+Names, phone numbers, short hostnames and unusual or multiline secrets can survive. Context can still identify people or organizations. Rules can also misclassify filenames or hide the rest of a line. Use the results for discussion only. Never run them as configuration. For particularly sensitive incidents, create a fictional example instead.
 
 ## Development
 

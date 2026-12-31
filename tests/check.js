@@ -44,6 +44,25 @@ async function checkCopies(text, absent, present) {
 }
 
 async function regressions() {
+  const clean=text=>sanitize([{text}])[0].clean;
+  await checkCopies('?token=DEMO%26a&port=8080&token=DEMO2&next=api.example.org',
+    ['DEMO'],['?token=[REDACTED]&port=8080&token=[REDACTED]&next=host-01']);
+  assert.equal(clean('https://example.org?token=DEMO&port=8080&email=a@example.org'),
+    'https://host-01?token=[REDACTED]&port=8080&email=email-01');
+  assert.equal(clean('?token= DEMO&port=8080'),'?token= [REDACTED]&port=8080');
+  assert.equal(clean('{"url":"https://example.org?token=DEMO&port=8080"}'),
+    '{"url":"https://host-01?token=[REDACTED]&port=8080"}');
+  const payload='{"password":123,"port":8000,"items":[{"apiKey":"DEMO\\"A","host":"db.example.org"},{"token":false}]}';
+  assert.deepEqual(JSON.parse(clean(payload)),{password:'[REDACTED]',port:8000,items:[{apiKey:'[REDACTED]',host:'host-01'},{token:'[REDACTED]'}]});
+  await checkCopies(payload,['DEMO','123'],['"port":8000','"password":"[REDACTED]"']);
+  assert.equal(clean('{"secret":{"x":"DEMO"},"n":1}'),'{"secret":"[REDACTED]","n":1}');
+  assert(sanitize([{text:'{"password":"DEMO",'}])[0].jsonWarning);
+  assert.deepEqual(sanitize([{text:'api.example.org 192.0.2.1 a@example.org'},{text:'HOST-01 ip-01 email-01 API.EXAMPLE.ORG'}]).map(f=>f.clean),
+    ['host-02 ip-02 email-02','HOST-01 ip-01 email-01 host-02']);
+  assert.equal(clean('at main.go:42 src/server.ts:18 https://main.go:443'),'at main.go:42 src/server.ts:18 https://host-01:443');
+  await checkCopies('[2001:db8::1]:8080 2001:0db8:0:0:0:0:0:1 ::1 14:02:06 999.1.2.3',
+    ['db8','::1'],['[ip-01]:8080 ip-01 ip-02 14:02:06 999.1.2.3']);
+  assert.equal(clean('::ffff:192.0.2.1 192.0.2.1'),'ip-01 ip-02');
   for (const marker of ['|','>','|-','|+','>-','>+','|2-']) {
     for (const nl of ['\n','\r\n']) {
       await checkCopies(['app:', '  password: '+marker+' # example','    DEMO_A','','    DEMO_B','  port: 8000'].join(nl),

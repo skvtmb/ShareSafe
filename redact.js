@@ -1,9 +1,11 @@
 'use strict';
 
+const secretKey=/(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|authorization|cookie|credential|pwd)/i;
+
 // YAML block scalars end at the next sibling. Keep original offsets for highlighting.
 function yamlBlocks(text,hits,warnings) {
   const lines = [...text.matchAll(/([^\r\n]*)(?:\r\n|[\r\n]|$)/g)];
-  const header = /^([ \t]*(?:-[ \t]+)*)["']?[\w.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|authorization|cookie|credential|pwd)[\w.-]*["']?\s*:\s*([|>].*)$/i;
+  const header = new RegExp(String.raw`^([ \t]*(?:-[ \t]+)*)["']?[\w.-]*${secretKey.source}[\w.-]*["']?\s*:\s*([|>].*)$`, 'i');
   for (let i=0; i<lines.length; i++) {
     const line=lines[i][1], match=header.exec(line);
     if (!match) continue;
@@ -30,14 +32,54 @@ function yamlBlocks(text,hits,warnings) {
   }
 }
 
+// Scan JSON tokens at their original offsets to preserve whitespace and number precision.
+// JSON.parse validates the grammar before this pass.
+function scanJSON(text,hits,scan) {
+  const tokens=/"(?:\\[\s\S]|[^"\\])*"|[{}\[\]]|[^\s,:"{}\[\]]+/g;
+  let sensitive=false, depth=0, start=0;
+  for (const match of text.matchAll(tokens)) {
+    const token=match[0], end=match.index+token.length;
+    if (depth || sensitive) {
+      if (!depth) start=match.index;
+      if (token==='{' || token==='[') depth++;
+      if (token==='}' || token===']') depth--;
+      if (!depth) hits.push({type:'secret',start,end,quoted:true});
+      sensitive=false;
+      continue;
+    }
+    if (token[0]!=='"') continue;
+    const colon=/\s*:/y;
+    colon.lastIndex=end;
+    if (colon.test(text)) sensitive=secretKey.test(JSON.parse(token));
+    if (!sensitive) scan(token.slice(1,-1),match.index+1);
+  }
+}
+
+function scanAddresses(text,base,hits) {
+  // URL normalizes equivalent IPv6 spellings without making a network request.
+  for (const match of text.matchAll(/(?<![\w:])(?:[a-f\d]{0,4}:){2,8}[a-f\d.]+(?![\w:])|(?<![\w:])(?:[a-f\d]{0,4}:){2,8}(?![\w:])/gi)) {
+    const value=match[0].replace(/\.+$/,'');
+    if (value.length>45 || (!value.includes('::') && value.split(':').length<7)) continue;
+    try {
+      const key=new URL('http://['+value+']/').hostname;
+      const start=base+match.index;
+      hits.push({type:'ip',start,end:start+value.length,key});
+    } catch { /* Not a valid address. */ }
+  }
+}
+
 // Each pass works on original offsets. Replacements never become input to another rule.
 function sanitize(files, manual = []) {
-  const groups = new Map();
+  const groups = new Map(), reserved=new Set(), counters=new Map();
+  for (const {text} of files) {
+    for (const [alias] of text.matchAll(/\b(?:host|ip|email)-\d+\b/gi)) reserved.add(alias.toLowerCase());
+  }
   const rules = [
     ['secret', /-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|$)/gi],
-    ['secret', /(?:^|[\s"'{,?&])(?:[\w.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|authorization|cookie|credential|pwd)[\w.-]*)["']?[ \t]*[:=][ \t]*("(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\r\n]+)/gim, 1],
+    ['secret', new RegExp(String.raw`[?&][\w.-]*${secretKey.source}[\w.-]*[ \t]*=[ \t]*([^&#\s]+)`, 'gi'), 1],
+    ['secret', new RegExp(String.raw`(?:^|[\s"'{,])(?:[\w.-]*${secretKey.source}[\w.-]*)["']?[ \t]*[:=][ \t]*("(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\r\n]+)`, 'gim'), 1],
     ['secret', /\b(?:bearer|basic)[ \t]+([^\s,;]+)/gi, 1],
-    ['secret', /\b[\w+.-]{1,32}:\/\/([^\s/]+)@/gi, 1],
+    ['secret', /\b[\w+.-]{1,32}:\/\/([^\s/?#]+)@/gi, 1],
     ['secret', /\b(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[baprs]-)[\w.-]{8,}|\beyJ[\w-]+\.[\w-]+\.[\w-]+/g],
     ['email', /[\w.%+-]{1,100}@[\w.-]{1,253}\.[a-z]{2,}/gi],
     ['ip', /\b(?:\d{1,3}\.){3}\d{1,3}\b/g],
@@ -45,14 +87,33 @@ function sanitize(files, manual = []) {
   ];
   return files.map(({text, name}, index) => {
     const hits = [], warnings = [];
-    if (/[|>]/.test(text)) yamlBlocks(text,hits,warnings);
-    for (const [type, regex, capture] of rules) {
-      for (const match of text.matchAll(regex)) {
-        const value = match[capture || 0];
-        if (type === 'host' && /\.(log|txt|conf|yaml|yml|json|js|css|html|py|png|jpg|env|xml)$/i.test(value)) continue;
-        const start = match.index + match[0].length - value.length;
-        hits.push({start, end:start + value.length, type});
+    function scan(source,base) {
+      scanAddresses(source,base,hits);
+      for (const [type, regex, capture] of rules) {
+        for (const match of source.matchAll(regex)) {
+          const value = match[capture || 0];
+          const offset = match.index + match[0].length - value.length;
+          if (type==='ip' && value.split('.').some(n=>Number(n)>255)) continue;
+          if (type==='host' && !source.slice(Math.max(0,offset-3),offset).endsWith('://')) {
+            if (/\.(log|txt|conf|yaml|yml|json|js|css|html|py|png|jpg|env|xml)$/i.test(value)) continue;
+            if (/\.(go|ts|tsx|jsx|rs|java|cpp|rb)$/i.test(value) &&
+                /(?:\bat\s+|[/\\])$/.test(source.slice(Math.max(0,offset-12),offset)) &&
+                /^:\d+/.test(source.slice(offset+value.length,offset+value.length+12))) continue;
+          }
+          const start=base+offset;
+          hits.push({start,end:start+value.length,type});
+        }
       }
+    }
+    let json=false, jsonWarning=false;
+    if (/^\s*[\[{]/.test(text) || /\.json$/i.test(name || '')) {
+      try { JSON.parse(text); json=true; }
+      catch { jsonWarning=/^\s*(?:\{|\[\s*[{"])/.test(text) || /\.json$/i.test(name || ''); }
+    }
+    if (json) scanJSON(text,hits,scan);
+    else {
+      if (/[|>]/.test(text)) yamlBlocks(text,hits,warnings);
+      scan(text,0);
     }
     for (const value of manual) {
       if (!value) continue;
@@ -72,18 +133,27 @@ function sanitize(files, manual = []) {
     let pos = 0, clean = '';
     for (const span of spans) {
       const {start,end,type} = span;
-      let replacement = '[REDACTED]';
+      let replacement = span.quoted ? '"[REDACTED]"' : '[REDACTED]';
       if (type !== 'secret' && type !== 'manual') {
         if (!groups.has(type)) groups.set(type,new Map());
-        const ids = groups.get(type), key = text.slice(start,end).toLowerCase();
-        if (!ids.has(key)) ids.set(key, type+'-'+String(ids.size+1).padStart(2,'0'));
+        const ids = groups.get(type), key = span.key || text.slice(start,end).toLowerCase();
+        if (!ids.has(key)) {
+          let number=counters.get(type) || 0, alias;
+          do { alias=type+'-'+String(++number).padStart(2,'0'); } while (reserved.has(alias));
+          counters.set(type,number);
+          ids.set(key,alias);
+        }
         replacement = ids.get(key);
       }
       span.replacement = replacement;
       clean += text.slice(pos,start) + replacement;
       pos = end;
     }
-    return {name,text,warnings,spans,clean:clean+text.slice(pos),output:'file-'+String(index+1).padStart(2,'0')+'.txt'};
+    clean+=text.slice(pos);
+    if (json) {
+      try { JSON.parse(clean); } catch { jsonWarning=true; }
+    }
+    return {name,text,warnings,jsonWarning,spans,clean,output:'file-'+String(index+1).padStart(2,'0')+'.txt'};
   });
 }
 if (typeof module !== 'undefined') module.exports = sanitize;
