@@ -12,9 +12,13 @@ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'sharesafe-browser-'));
 const offline=process.argv.includes('--offline');
 const assets=['/style.css','/app.js','/redact.js','/zip.js','/ports.js','/ranking.js','/context.js','/tests/browser.js'];
 const baseline=require('./fixtures/incidents')[0].files.map(({name,text})=>({name,text}));
-const browserCode=fs.readFileSync(path.join(root,process.argv.includes('--perf')?'tests/perf.js':'tests/browser.js'),'utf8');
+const dense=process.argv.includes('--dense');
+const repetitions=process.argv.includes('--pilot')?1:3;
+const browserCode=fs.readFileSync(path.join(root,dense?'tests/dense.js':process.argv.includes('--perf')?'tests/perf.js':'tests/browser.js'),'utf8');
 let script;
 const page=fs.readFileSync(path.join(root,'index.html'),'utf8')
+  // Only the isolated SS-50 harness needs a Blob worker for file:// tests.
+  .replace("connect-src 'none'",dense?"worker-src blob:; connect-src 'none'":"connect-src 'none'")
   .replace('</body>','<script src="tests/browser.js"></script></body>');
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
@@ -41,6 +45,17 @@ function finish(ok,detail) {
   if(done)return;
   done=true;
   clearTimeout(timeout);
+  if(dense && ok) {
+    const raw=new URLSearchParams(detail).get('dense').split('_').map(s=>s.split(',').map(Number));
+    if(raw.length!==6*repetitions || raw.some(r=>r.length!==8 || !r.every(Number.isFinite))) ok=false;
+    const medians=[128,2048].flatMap(n=>[0,1,2].map(m=>{
+      const rows=raw.filter(r=>r[0]===n&&r[1]===m);
+      if(rows.length!==repetitions) throw Error('Missing benchmark run');
+      return rows[0].map((_,i)=>rows.map(r=>r[i]).sort((a,b)=>a-b)[Math.floor(rows.length/2)]);
+    }));
+    console.log(JSON.stringify({browser:firefox?'Firefox':'Chromium',offline,repetitions,raw,medians}));
+    detail='';
+  }
   console.log(ok?'PASS browser':'FAIL browser',detail);
   process.exitCode=ok?0:1;
   server.close();
@@ -51,6 +66,8 @@ server.listen(0,'127.0.0.1',()=>{
   const narrow=process.argv.includes('--mobile');
   const origin='http://127.0.0.1:'+server.address().port;
   script="'use strict';\nconst referenceDemo="+JSON.stringify(baseline)+", reportURL="+JSON.stringify(origin)+";\n"+browserCode;
+  if(dense) script='const workerSource='+JSON.stringify(fs.readFileSync(path.join(root,'redact.js'),'utf8'))+
+    ',repetitions='+repetitions+';\n'+script;
   let url=origin+'/';
   if(offline) {
     const dir=path.join(profile,'site');

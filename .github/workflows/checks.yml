@@ -28,6 +28,7 @@ jobs:
           node tests/ui.js --offline
           node tests/ui.js --offline --mobile
           node tests/ui.js --offline --perf
+          node tests/ui.js --offline --dense
       - name: Prepare static site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |

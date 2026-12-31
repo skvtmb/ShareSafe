@@ -181,6 +181,29 @@
       check(document.documentElement.scrollWidth<=innerWidth,'question layout');
     }
     click('reset');click('before');
+    paste('request_id=scoped77 request_duration=3s');
+    paste('request_id=scoped77 request_timeout=1s');
+    $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');
+    for(let i=0;i<2;i++) {
+      check(!$('traceScope').hidden && !$('suggestions').children.length &&
+        !$('finder').textContent.includes('scoped77') && document.documentElement.scrollWidth<=innerWidth,'scope warning');
+      click('lang');click('theme');
+    }
+    click('sharedTrace');
+    check($('searchScope').textContent.includes('2000') && $('suggestions').children.length===2,'shared trace');
+    choose('sourceFile','1');
+    check(!$('sharedTrace').checked && $('traceScope').hidden &&
+      !$('searchScope').textContent.includes('2000') && $('suggestions').children.length===1,'local source');
+    $('suggestions').firstChild.click();
+    check(current===1,'source position');
+    choose('sourceFile','-1');click('sharedTrace');
+    manual.push({value:'scoped77'});refresh();
+    check(!$('sharedTrace').checked && !$('searchScope').textContent.includes('2000'),'hidden trace');
+    click('undo');
+    check(!$('traceScope').hidden && !$('sharedTrace').checked,'undo resets confirmation');
+    click('sharedTrace');removeFile(0);
+    check(!$('sharedTrace').checked && $('traceScope').hidden,'remove resets confirmation');
+    click('reset');click('before');
     paste('Example Team at admin@example.org');
     paste('Example Team\n```\npassword: DEMO_ONLY');
     check(results.length===2 && filename(0)!==filename(1),'duplicate names');

@@ -265,22 +265,32 @@ function suggest() {
   $('authLabel').hidden=term!=='authorization';
   $('timeoutLabel').hidden=term!=='timeout';
   $('requestLabel').hidden=true;
+  $('traceScope').hidden=true;
+  const incident=term!=='port' && question!=='words';
+  $('sourceLabel').hidden=!incident || singleScope || results.length<2;
+  const source=$('sourceFile');
+  const index=$('sourceLabel').hidden?-1:Number(source.value||-1);
+  if(!$('sourceLabel').hidden) {
+    source.replaceChildren(new Option(t('Все файлы','All files'),'-1'));
+    results.forEach((_,i)=>source.add(new Option(t('Файл ','File ')+(i+1),String(i))));
+    source.value=String(index);
+  }
   $('questionLabel').hidden=term!=='port';
   $('relatedLabel').hidden=question!=='words';
   if(!$('finder').open || !results.length) {searchCache=null;return;}
   const mode=question!=='words' || $('related').checked?'expanded':'exact';
   const selection=Number($('requestIndex').value)||0;
-  const key=[singleScope?current:'all',term,mode,question,selection].join('/');
+  const key=[singleScope?current:'all',term,mode,question,selection,index,$('sharedTrace').checked].join('/');
   if(searchCache?.key!==key) {
-    const batch=singleScope?[results[current]]:results;
-    const incident=term!=='port' && question!=='words';
-    const plan=incident?incidentEvidence(batch,question,selection):
+    const batch=singleScope?[results[current]]:index>=0?[results[index]]:results;
+    const plan=incident?incidentEvidence(batch,question,selection,$('sharedTrace').checked):
       lineRanking.find(batch.map(r=>r.clean),term,mode,question);
     const state=incident?plan.state:question==='words'?null:portEvidence.verdict(batch,question,plan);
     searchCache={key,plan,state};
     $('mapping').open=false;
   }
   const {plan,state}=searchCache;
+  $('traceScope').hidden=!plan.crossFile;
   if(plan.count>1) {
     $('requestLabel').hidden=false;
     const select=$('requestIndex');
@@ -288,7 +298,7 @@ function suggest() {
     for(let i=1;i<=plan.count;i++) select.add(new Option(String(i),String(i)));
     select.value=String(selection);
   }
-  const scope=singleScope?t('Текущий файл. ','Current file. '):t('Весь набор. ','Entire batch. ');
+  const scope=singleScope?t('Текущий файл. ','Current file. '):index>=0?t('Файл ','File ')+(index+1)+'. ':t('Весь набор. ','Entire batch. ');
   const reasons={
     client:t('Заголовок клиента','Client header'),challenge:t('Ответ сервера','Server challenge'),
     status:t('Статус HTTP','HTTP status'),duration:t('Длительность','Duration'),limit:t('Лимит','Limit'),
@@ -317,7 +327,7 @@ function suggest() {
     t('Совпадений нет.','No matches.')));
   function pointer(hit) {
     const button=document.createElement('button');
-    const file=singleScope?current:hit.file;
+    const file=singleScope?current:index>=0?index:hit.file;
     const n=hit.positions.length;
     const pos=hit.positions[hit.next||0];
     const repeat=n>1?t(' · Повторы ',' · Repeats ')+((hit.next||0)+1)+'/'+n:'';
@@ -342,9 +352,12 @@ function suggest() {
   }
 }
 $('finder').ontoggle=suggest;
-$('requestIndex').onchange=$('related').onchange=suggest;
+$('sharedTrace').onchange=$('related').onchange=suggest;
+$('requestIndex').onchange=()=>{$('sharedTrace').checked=false;suggest();};
+$('sourceFile').onchange=
 $('question').onchange=$('authQuestion').onchange=$('timeQuestion').onchange=$('topic').onchange=()=>{
   $('requestIndex').replaceChildren();
+  $('sharedTrace').checked=false;
   suggest();
 };
 // Flag manual interventions on diagnostic lines, even with the finder closed.
@@ -362,7 +375,11 @@ function touchesEvidence(file) {
   return false;
 }
 function showFacts(single=false) {
-  if(single!==singleScope) $('requestIndex').replaceChildren();
+  if(single!==singleScope) {
+    $('sharedTrace').checked=false;
+    $('sourceFile').replaceChildren();
+    $('requestIndex').replaceChildren();
+  }
   singleScope=single;
   suggest();
   const loss=(single?[results[current]]:results).some(r=>r?.touched);
@@ -425,6 +442,8 @@ $('approve').onchange=()=>{
 
 // Keep approvals tied to file identity and invalidate them when the output changes.
 function refresh() {
+  $('sharedTrace').checked=false;
+  $('sourceFile').replaceChildren();
   searchCache=null;
   $('requestIndex').replaceChildren();
   const prior=new Map(results.map(r=>[r.id,r.clean]));

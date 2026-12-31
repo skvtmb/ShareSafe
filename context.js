@@ -1,12 +1,13 @@
 'use strict';
 // Only return controlled labels, copy offsets and differences derived from visible values.
-function incidentEvidence(files,question,selection=0) {
+function incidentEvidence(files,question,selection=0,shared=false) {
   const timing=question==='duration';
   const required=timing?['duration','limit']:[question,'status'];
   function parse(field) {
     const groups=new Map();
     files.forEach((f,file)=>{
       let line=0,requests=0;
+      const touched=new Set(),starts=new Map();
       for(const m of f[field].matchAll(/([^\r\n]*)(?:\r\n?|\n|$)/g)) {
         line++;
         const raw=m[1].trim();
@@ -15,6 +16,10 @@ function incidentEvidence(files,question,selection=0) {
         const tag=/^request_id=([\w.-]+)\s+/i.exec(raw);
         if(!tag && /^(?:request_id|trace_id)\s*[:=]/i.test(raw)) requests+=2;
         const body=tag?raw.slice(tag[0].length):raw;
+        if(tag && /^(?:GET|HEAD|POST|DELETE|PUT|PATCH|OPTIONS)\s+\S+/i.test(body)) {
+          const key='id:'+tag[1];
+          starts.set(key,(starts.get(key)||0)+1);
+        }
         let role,value;
         if(timing) {
           const pair=/^(request_duration|request_timeout|timeout)\s*[:=]\s*(.*)$/i.exec(body);
@@ -37,17 +42,19 @@ function incidentEvidence(files,question,selection=0) {
         }
         if(groups.size>100) return;
         const id=tag?'id:'+tag[1]:'file:'+file;
-        if(!groups.has(id)) groups.set(id,{rows:new Map(),conflict:false});
+        if(!groups.has(id)) groups.set(id,{rows:new Map(),sources:new Set(),conflict:false});
         const group=groups.get(id);
+        touched.add(group);
+        group.sources.add(file);
         const existing=group.rows.get(role);
         if(existing) {
-          if(role!=='status' || existing.raw===raw) group.conflict=true;
+          if(tag || role!=='status' || existing.raw===raw) group.conflict=true;
           continue;
         }
         group.rows.set(role,{value,raw,file,role,positions:[{line,start:m.index,length:m[1].length}]});
       }
-      const implicit=groups.get('file:'+file);
-      if(implicit && requests>1) implicit.conflict=true;
+      if(requests>1) for(const group of touched) group.conflict=true;
+      for(const [key,n] of starts) if(n>1 && groups.has(key)) groups.get(key).conflict=true;
     });
     return groups;
   }
@@ -65,12 +72,16 @@ function incidentEvidence(files,question,selection=0) {
   const id=ids[(selection||1)-1];
   const src=before.get(id),copy=after.get(id);
   if(!src || src.conflict || copy?.conflict) return {...result,state:'review'};
+  if(src.sources.size>1) {
+    result.crossFile=true;
+    if(shared!==true) return {...result,state:'review'};
+  }
   let hidden=false,invalid=false;
   for(const key of required) {
     const original=src.rows.get(key),row=copy?.rows.get(key);
     if(!original) result.missing.push(key);
     else if(original.value==null) invalid=true;
-    else if(!row || row.value!==original.value) hidden=true;
+    else if(!row || row.file!==original.file || row.value!==original.value) hidden=true;
     if(row) result.hits.push({file:row.file,role:row.role,positions:row.positions});
   }
   if(invalid) result.state='review';

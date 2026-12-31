@@ -5,7 +5,7 @@ const sanitize=require('../redact');
 const cases=require('../study/context-cases');
 for(const c of cases) {
   const files=sanitize(c.files,c.manual);
-  const result=evidence(files,c.question,c.selection);
+  const result=evidence(files,c.question,c.selection,c.shared);
   assert.equal(result.state,c.state,c.id);
   if(c.value!=null) assert.equal(result.scheme??result.delta,c.value,c.id);
   else assert(!result.scheme && !result.delta,c.id);

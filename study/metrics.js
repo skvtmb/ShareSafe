@@ -107,7 +107,7 @@ function fails(row) {
 }
 function decisions() {
   return cases.map(c=>{
-    const result=context(sanitize(c.files,c.manual),c.question,c.selection);
+    const result=context(sanitize(c.files,c.manual),c.question,c.selection,c.shared);
     const ok=result.state===c.state && (result.scheme??result.delta??null)===(c.value??null);
     return {id:c.id,question:c.question,expected:c.state,observed:result.state,ok};
   });

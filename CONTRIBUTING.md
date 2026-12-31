@@ -33,6 +33,8 @@ Run `node study/experiment.js context-study --simulate` for SS-42. Keep training
 
 Run `node tests/release.js` for the [SS-45 report](docs/release-1.0.ru.md). Preserve the frozen fixtures. If a batch fails, retain it as a regression and reserve fresh cases for the next evaluation. Run `node tests/ui.js --offline --perf` for long lines and repeated rows. Compare timings on the same machine. Check both downloaded archives against the tagged files before announcing a release.
 
+Run `node study/decisions.js` and `node study/ablation.js` for the [v1.1.0 comparisons](docs/release-1.1.ru.md). Keep related cases in one split. Never replace frozen answers with observed output. Use `node tests/ui.js --offline --dense` for the isolated rendering benchmark. Its worker is for synthetic inputs only. Keep the production CSP unchanged.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.

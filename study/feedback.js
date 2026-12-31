@@ -66,7 +66,7 @@ function select(c,mode,model,params) {
   if(!['context','ties','majority'].includes(mode)) return baseline(c,mode);
   const base=baseline(c,'roles');
   const candidates=features(c);
-  if(!candidates.some(h=>model.has(h.key))) return base;
+  if(!params?.unconditional && !candidates.some(h=>model.has(h.key))) return base;
   for(const h of candidates) h.f=value(model.get(h.key),mode);
   if(mode==='ties') {
     // Reorder only occupied positions with the same role and original score.

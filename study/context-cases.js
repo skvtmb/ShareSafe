@@ -38,7 +38,7 @@ module.exports=[
   ['separate-requests','duration','GET /a\nrequest_duration=4s\nGET /b\nrequest_timeout=1s','review'],
   ['separate-blocks','duration','request_id=a\nrequest_duration=4s\nrequest_id=b\nrequest_timeout=3s','review'],
   ['cross-file','duration',['request_duration=4s','request_timeout=3s'],'review'],
-  ['linked-files','duration',['request_id=z request_duration=4s','request_id=z request_timeout=3s'],'over','1000']
-].map(([id,question,text,state,value,manual=[],selection=0])=>({
-  id,question,files:[text].flat().map(text=>({text})),state,value,manual,selection
+  ['linked-files','duration',['request_id=z request_duration=4s','request_id=z request_timeout=3s'],'over','1000',[],0,true]
+].map(([id,question,text,state,value,manual=[],selection=0,shared=false])=>({
+  id,question,files:[text].flat().map(text=>({text})),state,value,manual,selection,shared
 }));

@@ -8,6 +8,12 @@ ShareSafe helps you redact logs and configuration files before sharing them in a
 
 ![The 502 demo shows the original gateway log and the redacted copy side by side.](docs/demo.png)
 
+## Version 1.1.0
+
+For a 401 or timeout question, use **Source** to inspect one file. When the same request ID occurs across files, confirm that it identifies one operation before combining evidence. A confirmation cannot resolve conflicting values. Changing the batch or question resets it. The source filter affects search only. ZIP and Markdown still contain the whole batch.
+
+In the [synthetic comparison](docs/release-1.1.ru.md), the previous version made three unsupported claims in 13 ambiguous or incomplete cases. The new version made none with the supplied scope labels. Physical phone and participant studies are pending.
+
 ## Version 1.0.0
 
 Leaving the page clears the batch on the browser’s pagehide event. Switching tabs keeps it open. Save the reviewed copy before navigating away. The expandable checklist below the export buttons explains what to verify.

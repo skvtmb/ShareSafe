@@ -73,7 +73,7 @@ async function regressions() {
   assert.deepEqual(sanitize([{text:'app:\n  password: |\n  unclear'}])[0].warnings,[2]);
   await checkZip();
 }
-regressions().then(require('./utility')).then(require('./coverage')).then(require('./metrics')).then(require('./release')).catch(error=>{console.error(error.message);process.exitCode=1;});
+regressions().then(require('./utility')).then(require('./coverage')).then(require('./metrics')).then(require('./release')).then(require('./decision-exports')).catch(error=>{console.error(error.message);process.exitCode=1;});
 
 const {markdownText}=require('../zip');
 const scoped=sanitize([
@@ -99,3 +99,8 @@ require('./ranking');
 require('./privacy');
 require('./context');
 require('./trial');
+require('./decisions');
+const ablation=require('../study/ablation')();
+assert.equal(ablation.runs.length,32);
+assert(ablation.runs.every(r=>r.complete===8));
+console.log('PASS SS-49: fixed thresholds, missing votes and placebo comparisons');
