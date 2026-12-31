@@ -107,6 +107,12 @@
       <button id="download" class="primary" data-icon="download"><span data-en="Download ZIP">Скачать ZIP</span></button>
     </div>
   </div>
+  <details id="limits">
+    <summary data-en="ShareSafe 1.0.0 · What to check before sharing">ShareSafe 1.0.0 · Что проверить перед отправкой</summary>
+    <p data-en="Read the whole copy. Check names, custom fields and combinations of details that could identify someone.">Прочитайте копию целиком. Проверьте имена, нестандартные поля и сочетания признаков, по которым можно узнать человека.</p>
+    <p data-en="Matching aliases help compare settings within this batch. Port differences alone do not prove why a request failed.">Одинаковые псевдонимы помогают сравнить настройки внутри набора. По одному расхождению портов нельзя установить причину сбоя.</p>
+    <p data-en="Leaving this page clears the batch. Switching tabs keeps it open. Check clipboard history and downloaded files separately.">При уходе со страницы набор очищается. При переключении вкладок он остаётся открытым. Отдельно проверьте историю буфера обмена и скачанные файлы.</p>
+  </details>
 </main>
 <dialog id="nameDialog" aria-labelledby="nameTitle">
   <h2 id="nameTitle" data-en="Names and home folders">Имена и домашние папки</h2>
@@ -139,7 +145,7 @@
 <dialog id="preview" aria-labelledby="previewTitle">
   <h2 id="previewTitle" data-en="Markdown for AI">Markdown для ИИ</h2>
   <p data-en="Only this text will be copied. Nothing is sent automatically.">В буфер попадёт только этот текст. Программа ничего не отправляет.</p>
-  <textarea id="output" readonly spellcheck="false" aria-label="Markdown"></textarea>
+  <textarea id="output" autocomplete="off" readonly spellcheck="false" aria-label="Markdown"></textarea>
   <p id="copyStatus" role="status"></p>
   <div class="actions"><button data-close data-en="Close">Закрыть</button><button class="primary" id="copyMarkdown" data-en="Copy Markdown">Копировать Markdown</button></div>
 </dialog>

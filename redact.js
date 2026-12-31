@@ -111,6 +111,9 @@ function sanitize(files, manual = []) {
     function scan(source,base) {
       scanAddresses(source,base,hits);
       for (const [type, reason, regex, capture] of rules) {
+        // Skip expensive searches on long lines without a required delimiter.
+        if ((reason==='email' || reason==='credentials') && !source.includes('@')) continue;
+        if ((reason==='host' || reason==='ipv4') && !source.includes('.')) continue;
         for (const match of source.matchAll(regex)) {
           const value = match[capture || 0];
           const offset = match.index + match[0].length - value.length;

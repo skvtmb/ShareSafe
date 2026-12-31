@@ -25,7 +25,9 @@ jobs:
           google-chrome --version
           node tests/ui.js
           node tests/ui.js --mobile
+          node tests/ui.js --offline
           node tests/ui.js --offline --mobile
+          node tests/ui.js --offline --perf
       - name: Prepare static site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |

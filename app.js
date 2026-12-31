@@ -440,6 +440,8 @@ function refresh() {
 }
 function replaceAll(list,isDemo=false) {
   version++;
+  $('input').value=$('output').value='';
+  $('affected').replaceChildren();
   files=list.map(f=>({...f,id:++nextId}));
   current=0;
   example=isDemo;
@@ -527,6 +529,12 @@ $('add').onclick=()=>{
   catch(e) {$('pasteError').textContent=t(...(errors[e.message]||errors.read));}
 };
 $('reset').onclick=()=>replaceAll([]);
+// A history entry may keep a live document in the back/forward cache.
+window.addEventListener('pagehide',()=>{
+  for(const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  getSelection()?.removeAllRanges();
+  replaceAll([]);
+});
 $('demo').onclick=()=>{if(!files.length || confirm(t('Заменить текущие файлы примером?','Replace the current files with the demo?'))) replaceAll(demo,true);};
 
 function nameSettings() {

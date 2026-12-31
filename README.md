@@ -4,9 +4,15 @@
 
 ShareSafe helps you redact logs and configuration files before sharing them in a GitHub issue or an AI chat. It runs in your browser and uses the same replacement for a hostname across files, so you can still trace a request through a system.
 
-**Prototype. Review every file before sharing.** Pattern matching can miss credentials and personal information.
+**Review every file before sharing.** Pattern matching can miss credentials and personal information.
 
 ![The 502 demo shows the original gateway log and the redacted copy side by side.](docs/demo.png)
+
+## Version 1.0.0
+
+Leaving the page clears the batch on the browser’s pagehide event. Switching tabs keeps it open. Save the reviewed copy before navigating away. The expandable checklist below the export buttons explains what to verify.
+
+The [release checks](docs/release-1.0.ru.md) cover 12 synthetic batches and 17 files. Copies, Markdown and extracted ZIP entries matched their expected contents. Run `node tests/release.js` to reproduce the report. Physical phone and participant studies remain open. The examples cannot establish a real-world miss rate.
 
 ## Find the cause of the 502
 

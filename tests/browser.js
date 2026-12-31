@@ -23,6 +23,13 @@
     const makeURL=URL.createObjectURL.bind(URL);
     URL.createObjectURL=blob=>{zip=blob;return makeURL(blob);};
     HTMLAnchorElement.prototype.click=function(){check(this.download==='redacted.zip','download name');};
+    $('limits').open=true;
+    for(let i=0;i<2;i++) {
+      check($('limits').textContent.includes(english?'Leaving this page':'При уходе со страницы') &&
+        document.documentElement.scrollWidth<=innerWidth,'release guidance');
+      click('lang');
+    }
+    $('limits').open=false;
     check(JSON.stringify(demo)===JSON.stringify(referenceDemo),'demo fixture sync');
     check(results.length===3 && results[1].clean.includes('host-02:8080') && results[2].clean.includes('8000'),'demo ports');
     for(let i=0;i<3;i++) {
@@ -266,6 +273,12 @@
         (url.protocol==='file:' || url.origin===location.origin);
     }),'only static resources');
     check(!localStorage.length && !sessionStorage.length,'no stored history');
+    paste('SS45-private-note');
+    click('approve');click('markdown');
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    check(!files.length && !results.length && !reviewed.size && !manual.length && !redo.length &&
+      !$('preview').open && !$('input').value && !$('output').value && !$('original').textContent &&
+      !$('clean').textContent && !exportAction && !searchCache,'no batch on history restore');
     location.replace(reportURL+'/pass');
   } catch(e) {
     location.replace(reportURL+'/fail?step='+encodeURIComponent(step)+'&error='+encodeURIComponent(e.name));

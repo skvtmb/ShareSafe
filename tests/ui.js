@@ -18,6 +18,13 @@ const page=fs.readFileSync(path.join(root,'index.html'),'utf8')
   .replace('</body>','<script src="tests/browser.js"></script></body>');
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
+  if(req.method!=='GET' || (!['/pass','/fail'].includes(url.pathname) &&
+    (!(url.pathname==='/' || url.pathname==='/favicon.ico' || assets.includes(url.pathname)) ||
+    (url.search && !(url.pathname==='/' && url.search==='?mobile'))))) {
+    res.writeHead(400).end();
+    finish(false,'unexpected request');
+    return;
+  }
   if(url.pathname==='/pass' || url.pathname==='/fail') {
     res.end('Done');
     finish(url.pathname==='/pass',url.search);

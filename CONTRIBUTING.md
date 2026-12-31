@@ -29,6 +29,10 @@ Keep context.js in both the offline archive and the Pages manifest. Run `node st
 
 Run `node study/experiment.js context-study --simulate` for SS-42. Keep training, regression and reader families separate. The [SS-43 protocol](study/protocol.ru.md) describes replay and withdrawal. Test fixtures must be synthetic. Never include a facilitator directory or filled ratings in a release.
 
+## Release checks
+
+Run `node tests/release.js` for the [SS-45 report](docs/release-1.0.ru.md). Preserve the frozen fixtures. If a batch fails, retain it as a regression and reserve fresh cases for the next evaluation. Run `node tests/ui.js --offline --perf` for long lines and repeated rows. Compare timings on the same machine. Check both downloaded archives against the tagged files before announcing a release.
+
 ## Deployment
 
 Pull requests run the JavaScript checks. Successful checks on main also publish the static files to GitHub Pages. To restore a previous version, revert the affected change on main and verify the new deployment and demo.
