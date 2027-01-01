@@ -9,8 +9,8 @@ const boundaries=require('./boundaries');
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const digest=file=>hash(fs.readFileSync(path.join(__dirname,'..',file)));
 const files=['index.html','app.js','style.css','redact.js','ports.js','context.js','ranking.js','zip.js',
-  ...['decisions.js','decision-set.js','baseline-1.0.json','boundaries.js','paired.js',
-    'control-1.3.json','source-set.js','sources.js','control-1.4.json','external.json','report.js'].map(x=>'study/'+x),'docs/protocol-58.ru.md'];
+  ...['matrices.js','reading-budget.js','sufficiency.js','decisions.js','decision-set.js','baseline-1.0.json','boundaries.js','paired.js',
+    'control-1.3.json','source-set.js','sources.js','control-1.4.json','external.json','report.js'].map(x=>'study/'+x),'docs/protocol-58.ru.md','docs/protocol-66.ru.md'];
 
 async function report() {
   const sources=Object.fromEntries(files.map(f=>[f,digest(f)]));
@@ -20,7 +20,7 @@ async function report() {
   const decisions=require('./decisions').report();
   const channels=await boundaries.run();
   const labels=(rows,select)=>hash(JSON.stringify(rows.map(select)));
-  const versions={release:'1.5.0',sources,dictionary:sources['ranking.js'],annotations:{
+  const versions={release:'1.6.0',sources,dictionary:sources['ranking.js'],annotations:{
     SS48:labels(require('./decision-set'),r=>[r.id,r.before,r.after,r.alternatives,r.disputed,r.forbidden,r.secrets]),
     SS51:labels(boundaries.packets,r=>[r.id,r.expected,r.hide,r.required,r.optional]),
     SS60:labels(require('./source-set').scenarios(),r=>[r.family,r.variant,r.operations,r.expected,r.forbidden]),
@@ -28,6 +28,9 @@ async function report() {
   }};
   const fixed='Fixed test set, descriptive counts only. No population interval.';
   return {versions,machine:{
+    SS64:require('./matrices').audit(),
+    SS65:require('./matrices').sensitivity(),
+    SS66:require('./reading-budget').run(),
     SS63:require('./sources').report(),
     SS48:{unit:'undisputed test question',control:decisions.baseline,uncertainty:fixed,
       rates:Object.fromEntries(Object.entries(decisions.policies).map(([id,p])=>[id,p.total.rates]))},
@@ -43,10 +46,10 @@ async function report() {
 }
 
 const fraction=({k,n})=>n?k+'/'+n:'нет наблюдений';
-function markdown({versions,machine:{SS48:a,SS51:h,SS58:p,SS63:s},field}) {
+function markdown({versions,machine:{SS48:a,SS51:h,SS58:p,SS63:s,SS64:matrix,SS65:bounds,SS66:reading},field}) {
   const t=p.total;
   const lines=['# ShareSafe v'+versions.release+' · Сравнение версий',
-    '', '[Методика и ограничения](release-1.5.ru.md) · [План сравнения](protocol-58.ru.md)',
+    '', '[Методика и ограничения](release-1.6.ru.md) · [План сравнения](protocol-58.ru.md)',
     '', '## SS-48. Ответы на контрольные вопросы',
     '', 'Доли по вопросам с однозначным эталоном. В каждом столбце свой знаменатель.',
     '', '| Режим | Ответ без оснований | Верный ответ с опорой на текст | Доля ответов | Верный отказ |',
@@ -90,6 +93,22 @@ function markdown({versions,machine:{SS48:a,SS51:h,SS58:p,SS63:s},field}) {
       lines.push('| '+id+' ('+s.groups[id].split+') | '+mode+' | '+cells.join(' | ')+' |');
     }
   }
+  const diff=matrix.reversedDifference;
+  const number=v=>String(v).replace('.',',');
+  lines.push('', '## SS-64–66. Направление связей и бюджет строк', '',
+    '[План до прогона](protocol-66.ru.md). '+
+      (matrix.firstDifference?'Первое расхождение с ручным решением '+JSON.stringify(matrix.firstDifference):'Прямой расчёт совпал с ручным решением.'),
+    '', 'При транспонировании S первое отличие в '+diff.stage+'['+diff.query+', '+diff.column+']. Вместо '+
+      number(diff.expected)+' получено '+number(diff.actual)+'. Диапазон минимума двух ролей в опыте SS-65 от '+
+      number(bounds.interval[0])+' до '+number(bounds.interval[1])+'.',
+    '', 'Основной бюджет — '+reading.primary+' строки. У каждого метода указаны полные комплекты и число лишних строк через запятую. Четыре последних столбца считают вопросы среди разрешимых.',
+    '', '| Строки | Невозможно | Роли | Max–min | С возвратом | Смена порядка | Порог | Потеря роли | Возврат |',
+    '|---:|---:|---|---|---|---:|---:|---:|---:|');
+  for(const {budget,n,impossible,rates,sensitivity:r} of reading.results) {
+    const cells=Object.values(rates).map(x=>fraction(x)+', '+x.extra);
+    lines.push('| '+[budget,fraction({k:impossible,n}),...cells,...[r.order,r.threshold,r.lostRole,r.unstable].map(k=>fraction({k,n}))].join(' | ')+' |');
+  }
+  lines.push('', 'Углы диапазона весов проверены на знакомых заданиях. Это анализ чувствительности без оценки пользы для читателей.');
   lines.push('', '## Полевые проверки', '', field.pending.join(', ')+'. Проверки не проводились.',
     '', '## Версии данных', '', 'SHA-256 словаря и разметки. Полный список файлов и контрольных сумм есть в JSON.',
     '', '| Объект | SHA-256 |','|---|---|');

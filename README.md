@@ -8,6 +8,10 @@ ShareSafe helps you redact logs and configuration files before sharing them in a
 
 ![The 502 demo shows the original gateway log and the redacted copy side by side.](docs/demo.png)
 
+## Version 1.6.0
+
+The [research kit](docs/release-1.6.ru.md) checks directed max–min calculations and sensitivity to weight changes. With hostname included in the reading budget, all three selectors covered 6 of 7 answerable questions at three lines and 7 of 7 at four. The app keeps its existing ranking. Run `node tests/fuzzy.js` or see the [tables](docs/comparison-1.6.ru.md). Field validation remains open.
+
 ## Version 1.5.0
 
 Paste logs and place the cursor on the first line of each new source. Choose **Start a source here** and check the line ranges. Editing clears the boundaries. A split that crosses or changes a mask is rejected.
