@@ -30,7 +30,7 @@ module.exports=async function comparison() {
   assert.equal(data.versions.sources['redact.js'],data.machine.SS58.controlSource);
   const text=JSON.stringify(data);
   assert.doesNotMatch(text,/jqpublic|Q7AX|request_duration|"text"|"clean"|"manual"|"files"/);
-  assert.equal(markdown(data),fs.readFileSync(require.resolve('../docs/comparison-1.4.ru.md'),'utf8'));
+  assert.equal(markdown(data),fs.readFileSync(require.resolve('../docs/comparison-1.5.ru.md'),'utf8'));
   assert.equal(markdown(data).includes('v'+data.versions.release),true);
   assert(fs.readFileSync(require.resolve('../index.html'),'utf8').includes('ShareSafe '+data.versions.release));
   console.log('PASS SS-58–59: paired families, regressions, missing data and reproducible tables');

@@ -106,3 +106,4 @@ assert(ablation.runs.every(r=>r.complete===8));
 console.log('PASS SS-49: fixed thresholds, missing votes and placebo comparisons');
 require('./explanations');
 require('./design');
+require('./sources');

@@ -8,6 +8,12 @@ ShareSafe helps you redact logs and configuration files before sharing them in a
 
 ![The 502 demo shows the original gateway log and the redacted copy side by side.](docs/demo.png)
 
+## Version 1.5.0
+
+Paste logs and place the cursor on the first line of each new source. Choose **Start a source here** and check the line ranges. Editing clears the boundaries. A split that crosses or changes a mask is rejected.
+
+For timing and HTTP 401 questions, check the source and line numbers before linking pasted records with the same request ID. Leave **I don’t know** selected when unsure. Uploaded files still require unique IDs within each file. Use one exchange per source for untagged text. [Paired study results](docs/comparison-1.5.ru.md) cover synthetic scenarios. Field checks remain open.
+
 ## Version 1.4.0
 
 Run `node study/report.js` for the [combined report](docs/comparison-1.4.ru.md) on diagnostic decisions, exports and paired redaction results. Both versions matched all 12 examples across eight RFC families. The redaction code is unchanged. The small curated set cannot establish performance on real logs. Phone and participant studies remain open.

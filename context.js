@@ -76,10 +76,9 @@ function incidentEvidence(files,question,selection=0,shared=false) {
   const id=ids[(selection||1)-1];
   const src=before.get(id),copy=after.get(id);
   if(!src || src.conflict || copy?.conflict) return {...result,state:'review'};
-  if(src.sources.size>1) {
-    result.crossFile=true;
-    if(shared!==true) return {...result,state:'review'};
-  }
+  const uncertain=src.sources.size>1 ||
+    (id.startsWith('id:') && [...src.sources].some(i=>files[i].unknownSource));
+  if(src.sources.size>1) result.crossFile=true;
   let hidden=false,invalid=false;
   for(const key of required) {
     const original=src.rows.get(key),row=copy?.rows.get(key);
@@ -96,6 +95,10 @@ function incidentEvidence(files,question,selection=0,shared=false) {
       continue;
     }
     if(row) result.hits.push({file:row.file,role:row.role,positions:row.positions});
+  }
+  if(uncertain && !invalid && !hidden && !result.missing.length) {
+    result.trace=result.hits.map(({role,file,positions})=>({role,file,line:positions[0].line}));
+    if(shared!==true) return {...result,hits:[],state:'review'};
   }
   if(invalid) result.state='review';
   else if(hidden) result.state='hidden';

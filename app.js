@@ -127,6 +127,7 @@ function focusMatch(i,scroll) {
   }
 }
 function goTo(index,i=0) {
+  if(index!==current) $('unknownTrace').checked=true;
   current=index;
   match=i;
   message();
@@ -267,6 +268,7 @@ function suggest() {
   $('requestLabel').hidden=true;
   $('traceScope').hidden=true;
   const incident=term!=='port' && question!=='words';
+  $('mergedWarning').hidden=!incident || !files.some(f=>!f.pasted);
   $('sourceLabel').hidden=!incident || singleScope || results.length<2;
   const source=$('sourceFile');
   const index=$('sourceLabel').hidden?-1:Number(source.value||-1);
@@ -291,7 +293,7 @@ function suggest() {
     $('mapping').open=false;
   }
   const {plan,state}=searchCache;
-  $('traceScope').hidden=!plan.crossFile;
+  $('traceScope').hidden=!plan.trace;
   if(plan.count>1) {
     $('requestLabel').hidden=false;
     const select=$('requestIndex');
@@ -350,6 +352,12 @@ function suggest() {
     };
     return button;
   }
+  $('traceLines').textContent=(plan.trace||[]).map(row=>{
+    const file=singleScope?current:index>=0?index:row.file;
+    return reasons[row.role]+t(' · источник ',' · source ')+(file+1)+t(', строка ',', line ')+row.line;
+  }).join(' / ');
+  if(plan.trace && $('separateTrace').checked)
+    $('searchScope').textContent=scope+t('Разные операции. Сопоставление отменено.','Different operations. Comparison cancelled.');
   for(const hit of plan.hits) panel.append(pointer(hit));
   if(plan.extra) {
     $('mapping').hidden=false;
@@ -363,12 +371,12 @@ function suggest() {
   }
 }
 $('finder').ontoggle=suggest;
-$('sharedTrace').onchange=$('related').onchange=suggest;
-$('requestIndex').onchange=()=>{$('sharedTrace').checked=false;suggest();};
+$('separateTrace').onchange=$('unknownTrace').onchange=$('sharedTrace').onchange=$('related').onchange=suggest;
+$('requestIndex').onchange=()=>{$('unknownTrace').checked=true;suggest();};
 $('sourceFile').onchange=
 $('question').onchange=$('authQuestion').onchange=$('timeQuestion').onchange=$('topic').onchange=()=>{
   $('requestIndex').replaceChildren();
-  $('sharedTrace').checked=false;
+  $('unknownTrace').checked=true;
   suggest();
 };
 // Flag manual interventions on diagnostic lines, even with the finder closed.
@@ -387,7 +395,7 @@ function touchesEvidence(file) {
 }
 function showFacts(single=false) {
   if(single!==singleScope) {
-    $('sharedTrace').checked=false;
+    $('unknownTrace').checked=true;
     $('sourceFile').replaceChildren();
     $('requestIndex').replaceChildren();
   }
@@ -453,7 +461,7 @@ $('approve').onchange=()=>{
 
 // Keep approvals tied to file identity and invalidate them when the output changes.
 function refresh() {
-  $('sharedTrace').checked=false;
+  $('unknownTrace').checked=true;
   $('sourceFile').replaceChildren();
   searchCache=null;
   $('requestIndex').replaceChildren();
@@ -461,6 +469,7 @@ function refresh() {
   results=sanitize(files,manual);
   results.forEach((r,i)=>{
     r.id=files[i].id;
+    r.unknownSource=!!files[i].pasted;
     r.touched=manual.length>0 && touchesEvidence(r);
     if (prior.get(r.id)!==r.clean) reviewed.delete(r.id);
   });
@@ -552,10 +561,68 @@ window.ondrop=e=>{
   e.preventDefault();
   if (!document.querySelector('dialog[open]')) loadFiles([...e.dataTransfer.files]);
 };
-$('paste').onclick=()=>{$('pasteError').textContent='';$('input').value='';$('modal').showModal();};
-$('modal').onclose=()=>{$('input').value='';};
+// Offsets are in the textarea's normalized text. Keep each newline with its preceding line.
+const cuts=[];
+function pasteParts() {
+  const text=$('input').value;
+  const starts=[0,...cuts.slice().sort((a,b)=>a-b)];
+  return starts.map((start,i)=>({pasted:true,text:text.slice(start,starts[i+1])}));
+}
+function previewParts() {
+  $('pasteError').textContent='';
+  $('unsplit').disabled=!cuts.length;
+  let first=1;
+  $('sourcesPreview').textContent=!cuts.length?t('Источник неизвестен','Unknown source'):
+    pasteParts().map(({text},i)=>{
+      const start=first;
+      first+=(text.match(/\n/g)||[]).length;
+      return t('Источник ','Source ')+(i+1)+t(' · строки ',' · lines ')+start+'–'+(first-Number(text.endsWith('\n')));
+    }).join(' / ');
+}
+function checkedParts() {
+  const parts=pasteParts();
+  const text=$('input').value;
+  validateSize(parts.length+(example?0:files.length),new Blob([text]).size);
+  if(!cuts.length) return parts;
+  if(parts.some(p=>!p.text.trim())) throw Error('empty');
+  const rules=example?[]:manual;
+  const whole=sanitize([{text}],rules)[0];
+  const split=sanitize(parts,rules);
+  // A new document boundary can change parsing even outside the cut itself.
+  let start=0,idx=0;
+  for(const part of split) {
+    const end=start+part.text.length;
+    let j=0;
+    while(idx<whole.spans.length && whole.spans[idx].start<end) {
+      const span=whole.spans[idx++];
+      while(part.spans[j] && part.spans[j].end<=span.start-start) j++;
+      const cover=part.spans[j];
+      if(span.end>end || !cover || cover.start>span.start-start || cover.end<span.end-start ||
+        cover.replacement!==span.replacement) throw Error('cut');
+    }
+    start=end;
+  }
+  return parts;
+}
+errors.cut=['Граница пересекает замену или меняет маску. Перенесите её за пределы защищённого блока.',
+  'This boundary crosses or changes a mask. Move it outside the protected block.'];
+$('input').oninput=()=>{cuts.length=0;previewParts();};
+$('split').onclick=()=>{
+  const input=$('input');
+  const at=input.selectionStart?input.value.lastIndexOf('\n',input.selectionStart-1)+1:0;
+  if(!at || cuts.includes(at) || at===input.value.length) {
+    $('pasteError').textContent=t('Выберите первую строку нового источника.','Choose the first line of a new source.');
+    return;
+  }
+  cuts.push(at);
+  try {checkedParts();previewParts();}
+  catch(e) {cuts.pop();$('pasteError').textContent=t(...(errors[e.message]||errors.read));}
+};
+$('unsplit').onclick=()=>{cuts.pop();previewParts();};
+$('paste').onclick=()=>{cuts.length=0;$('input').value='';previewParts();$('modal').showModal();};
+$('modal').onclose=()=>{if(!$('modal').open){cuts.length=0;$('input').value='';previewParts();}};
 $('add').onclick=()=>{
-  try {addFiles([{pasted:true,text:$('input').value}]);$('modal').close();}
+  try {addFiles(checkedParts());$('modal').close();}
   catch(e) {$('pasteError').textContent=t(...(errors[e.message]||errors.read));}
 };
 $('reset').onclick=()=>replaceAll([]);
@@ -659,7 +726,7 @@ function requestExport(action,single=false) {
   if(!single && Number($('sourceFile').value||-1)>=0) {
     $('sourceFile').value='-1';
     $('requestIndex').replaceChildren();
-    $('sharedTrace').checked=false;
+    $('unknownTrace').checked=true;
   }
   showFacts(single);
   const remaining=indices.filter(pending);

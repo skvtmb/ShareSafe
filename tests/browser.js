@@ -175,8 +175,13 @@
     $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');
     check(!$('requestLabel').hidden && !$('suggestions').children.length,'choose the request');
     choose('requestIndex','1');
+    check(!$('traceScope').hidden && !$('searchScope').textContent.includes('350') &&
+      $('traceLines').textContent.includes('2') && $('traceLines').textContent.includes('3'),'unknown paste waits');
+    click('sharedTrace');
     check($('searchScope').textContent.includes('350') && $('suggestions').children.length===2,'time difference');
     choose('requestIndex','2');
+    check($('unknownTrace').checked && !$('suggestions').children.length,'new pair waits');
+    click('sharedTrace');
     check($('searchScope').textContent.includes(t('равна','equals')),'equal time');
     for(let i=0;i<2;i++) {
       click('lang');click('theme');
@@ -222,6 +227,46 @@
     check(!concealed.test(await zip.text()),'overlap zip');
     clipboard='';
     click('reset');
+    for(let i=0;i<2;i++) {
+      click('paste');
+      const input=$('input');
+      input.value='password: |\n  SECRET_A\n  SECRET_B\nstatus=401';
+      input.setSelectionRange(25,25);click('split');
+      check($('pasteError').textContent && $('unsplit').disabled,'prevent cutting multiline mask');
+      manual.push({value:'note A\nnote B'});
+      input.value='note A\nnote B';input.oninput();input.setSelectionRange(7,7);click('split');
+      check($('pasteError').textContent && $('unsplit').disabled,'prevent cutting manual mask');
+      manual.pop();
+      const original='request_id=pair77 request_duration=3s\n---\nrequest_id=pair77 request_timeout=1s';
+      input.value=original;input.oninput();
+      input.setSelectionRange(original.lastIndexOf('request_id'),original.length);
+      click('split');
+      check($('sourcesPreview').textContent.includes('3–3') && $('modal').scrollWidth<=$('modal').clientWidth,'split preview');
+      click('unsplit');check($('unsplit').disabled,'undo split');
+      click('split');input.oninput();check($('unsplit').disabled,'edit resets boundaries');
+      click('split');click('add');
+      check(files.length===2 && files.map(f=>f.text).join('')===original,'split preserves text');
+      $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');
+      check(!$('traceScope').hidden && !$('traceScope').textContent.includes('pair77') &&
+        $('traceLines').textContent.includes(t('источник 2','source 2')),'specific evidence');
+      click('separateTrace');
+      check(!$('suggestions').children.length && $('searchScope').textContent.includes(t('Разные','Different')),'decline pair');
+      click('unknownTrace');check(!$('suggestions').children.length,'unknown pair');
+      click('sharedTrace');check($('searchScope').textContent.includes('2000'),'confirm split');
+      choose('topic','authorization');check($('unknownTrace').checked,'topic resets confirmation');
+      choose('topic','timeout');click('sharedTrace');
+      manual.push({value:'3s'});refresh();
+      check($('traceScope').hidden && !$('searchScope').textContent.includes('2000'),'masked evidence');
+      click('undo');check($('unknownTrace').checked,'undo choice');click('redo');
+      check(!$('searchScope').textContent.includes('2000'),'redo choice');
+      click('approve');click('copy');await Promise.resolve();
+      check(!clipboard.includes('3s') && clipboard.includes('[REDACTED]'),'split preserves mask on copy');
+      goTo(1);click('approve');click('markdown');click('copyMarkdown');await Promise.resolve();
+      check(!clipboard.includes('3s') && clipboard.includes('[REDACTED]'),'split markdown');
+      $('preview').close();click('download');check(!(await zip.text()).includes('3s'),'split zip');
+      click('reset');click('lang');
+    }
+    clipboard='';
     paste('request_id=scoped77 request_duration=3s');
     paste('request_id=scoped77 request_timeout=1s');
     $('finder').open=true;choose('topic','timeout');choose('timeQuestion','duration');

@@ -10,7 +10,7 @@ const hash=data=>createHash('sha256').update(data).digest('hex');
 const digest=file=>hash(fs.readFileSync(path.join(__dirname,'..',file)));
 const files=['index.html','app.js','style.css','redact.js','ports.js','context.js','ranking.js','zip.js',
   ...['decisions.js','decision-set.js','baseline-1.0.json','boundaries.js','paired.js',
-    'control-1.3.json','external.json','report.js'].map(x=>'study/'+x),'docs/protocol-58.ru.md'];
+    'control-1.3.json','source-set.js','sources.js','control-1.4.json','external.json','report.js'].map(x=>'study/'+x),'docs/protocol-58.ru.md'];
 
 async function report() {
   const sources=Object.fromEntries(files.map(f=>[f,digest(f)]));
@@ -20,13 +20,15 @@ async function report() {
   const decisions=require('./decisions').report();
   const channels=await boundaries.run();
   const labels=(rows,select)=>hash(JSON.stringify(rows.map(select)));
-  const versions={release:'1.4.0',sources,dictionary:sources['ranking.js'],annotations:{
+  const versions={release:'1.5.0',sources,dictionary:sources['ranking.js'],annotations:{
     SS48:labels(require('./decision-set'),r=>[r.id,r.before,r.after,r.alternatives,r.disputed,r.forbidden,r.secrets]),
     SS51:labels(boundaries.packets,r=>[r.id,r.expected,r.hide,r.required,r.optional]),
+    SS60:labels(require('./source-set').scenarios(),r=>[r.family,r.variant,r.operations,r.expected,r.forbidden]),
     SS58:labels(require('./external.json'),r=>[r.rfc,r.pairs.map(p=>p[1])])
   }};
   const fixed='Fixed test set, descriptive counts only. No population interval.';
   return {versions,machine:{
+    SS63:require('./sources').report(),
     SS48:{unit:'undisputed test question',control:decisions.baseline,uncertainty:fixed,
       rates:Object.fromEntries(Object.entries(decisions.policies).map(([id,p])=>[id,p.total.rates]))},
     SS51:{unit:'packet per channel',control:'marked input and reference copy',uncertainty:fixed,
@@ -41,10 +43,10 @@ async function report() {
 }
 
 const fraction=({k,n})=>n?k+'/'+n:'нет наблюдений';
-function markdown({versions,machine:{SS48:a,SS51:h,SS58:p},field}) {
+function markdown({versions,machine:{SS48:a,SS51:h,SS58:p,SS63:s},field}) {
   const t=p.total;
   const lines=['# ShareSafe v'+versions.release+' · Сравнение версий',
-    '', '[Методика и ограничения](release-1.4.ru.md) · [План сравнения](protocol-58.ru.md)',
+    '', '[Методика и ограничения](release-1.5.ru.md) · [План сравнения](protocol-58.ru.md)',
     '', '## SS-48. Ответы на контрольные вопросы',
     '', 'Доли по вопросам с однозначным эталоном. В каждом столбце свой знаменатель.',
     '', '| Режим | Ответ без оснований | Верный ответ с опорой на текст | Доля ответов | Верный отказ |',
@@ -72,6 +74,22 @@ function markdown({versions,machine:{SS48:a,SS51:h,SS58:p},field}) {
     '', '| Ухудшения | Формат |','|---|---|');
   for(const r of p.regressions) lines.push('| RFC '+r.rfc+' | '+r.format+' |');
   if(!p.regressions.length) lines.push(t.n?'| 0 из '+t.n+' | — |':'| нет наблюдений | — |');
+  lines.push('', '## SS-63. Подтверждение связи', '',
+    'Старые 20 заданий. В oneError ошибочно подтверждена только пара ledger-local.', '',
+    '| Режим | Без оснований | Обоснованные | Ошибки среди ответов | Ответы |',
+    '|---|---:|---:|---:|---:|');
+  for(const [mode,r] of Object.entries(s.policies))
+    lines.push('| '+mode+' | '+[r.unsupported,r.justified,r.errorAmongClaims,r.coverage].map(fraction).join(' | ')+' |');
+  lines.push('', 'Новые сценарии сгруппированы по семействам. В каждой ячейке частоты до и после изменения (v1.4.0 → v1.5.0). Варианты зависимы. В oneError ошибочно подтверждена одна вставка ledger.', '',
+    '| Семейство | Режим | Ложные связи | Обоснованные | Отказы | Без оснований |',
+    '|---|---|---:|---:|---:|---:|');
+  for(const [id,modes] of Object.entries(s.summaries)) {
+    for(const [mode,r] of Object.entries(modes)) {
+      const cells=['falseLinks','justified','abstained','unsupported'].map(k=>
+        fraction(r.before[k])+' → '+fraction(r.after[k]));
+      lines.push('| '+id+' ('+s.groups[id].split+') | '+mode+' | '+cells.join(' | ')+' |');
+    }
+  }
   lines.push('', '## Полевые проверки', '', field.pending.join(', ')+'. Проверки не проводились.',
     '', '## Версии данных', '', 'SHA-256 словаря и разметки. Полный список файлов и контрольных сумм есть в JSON.',
     '', '| Объект | SHA-256 |','|---|---|');

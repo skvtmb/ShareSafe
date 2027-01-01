@@ -86,9 +86,15 @@
           <label id="requestLabel" hidden><span data-en="Request">Запрос</span><select id="requestIndex" autocomplete="off"></select></label>
           <label id="relatedLabel"><input id="related" type="checkbox" autocomplete="off"><span data-en="Include related terms">Искать связанные термины</span></label>
         </div>
+        <p id="mergedWarning" hidden data-en="Merged logs may reuse request IDs. Check that each ID is unique within the file or paste the sources separately.">В объединённом файле номера запросов могут повторяться. Проверьте уникальность номеров или вставьте журналы отдельно.</p>
         <div id="traceScope" hidden>
-          <p data-en="The same request ID occurs in multiple files. Select one source or confirm that these lines describe the same request.">Номер запроса повторяется в разных файлах. Выберите один источник или подтвердите, что строки относятся к одному запросу.</p>
-          <label><input id="sharedTrace" type="checkbox" autocomplete="off"><span data-en="I verified that these files use the same request ID for this operation">Я проверил, что в этих файлах номер обозначает одну и ту же операцию</span></label>
+          <p id="traceLines"></p>
+          <fieldset>
+            <legend data-en="Do these lines describe the same operation?">Эти строки относятся к одной операции?</legend>
+            <label><input id="sharedTrace" type="radio" name="trace" autocomplete="off"><span data-en="Yes, I checked">Да, я проверил</span></label>
+            <label><input id="separateTrace" type="radio" name="trace" autocomplete="off"><span data-en="No, different operations">Нет, операции разные</span></label>
+            <label><input id="unknownTrace" type="radio" name="trace" autocomplete="off" checked><span data-en="I don’t know">Не знаю</span></label>
+          </fieldset>
         </div>
         <p id="searchScope" role="status"></p>
         <div id="suggestions" aria-live="polite"></div>
@@ -113,7 +119,7 @@
     </div>
   </div>
   <details id="limits">
-    <summary data-en="ShareSafe 1.4.0 · What to check before sharing">ShareSafe 1.4.0 · Что проверить перед отправкой</summary>
+    <summary data-en="ShareSafe 1.5.0 · What to check before sharing">ShareSafe 1.5.0 · Что проверить перед отправкой</summary>
     <p data-en="Read the whole copy. Check names, custom fields and combinations of details that could identify someone.">Прочитайте копию целиком. Проверьте имена, нестандартные поля и сочетания признаков, по которым можно узнать человека.</p>
     <p data-en="Matching aliases help compare settings within this batch. Port differences alone do not prove why a request failed.">Одинаковые псевдонимы помогают сравнить настройки внутри набора. По одному расхождению портов нельзя установить причину сбоя.</p>
     <p data-en="Leaving this page clears the batch. Switching tabs keeps it open. Check clipboard history and downloaded files separately.">При уходе со страницы набор очищается. При переключении вкладок он остаётся открытым. Отдельно проверьте историю буфера обмена и скачанные файлы.</p>
@@ -130,7 +136,13 @@
 </dialog>
 <dialog id="modal" aria-labelledby="pasteTitle">
   <h2 id="pasteTitle" data-en="Paste text">Вставьте текст</h2>
-  <textarea id="input" autofocus spellcheck="false" autocomplete="off"></textarea>
+  <textarea id="input" aria-describedby="splitHelp" autofocus spellcheck="false" autocomplete="off"></textarea>
+  <p id="splitHelp" data-en="Source unknown? Keep the text together. To separate logs, place the cursor on the first line of the next source. Editing clears the boundaries.">Источник неизвестен? Оставьте текст целиком. Чтобы разделить журналы, поставьте курсор на первую строку следующего источника. При редактировании границы сбросятся.</p>
+  <div class="actions">
+    <button id="split" data-en="Start a source here">Начать источник здесь</button>
+    <button id="unsplit" data-en="Undo boundary" disabled>Убрать границу</button>
+  </div>
+  <p id="sourcesPreview" role="status"></p>
   <p role="alert" id="pasteError"></p>
   <div class="actions"><button data-close data-en="Cancel">Отмена</button><button class="primary" id="add" data-en="Review">Проверить</button></div>
 </dialog>
